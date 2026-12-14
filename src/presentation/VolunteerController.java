@@ -1,5 +1,6 @@
 package presentation;
 
+import core.CharityFacade;
 import lookup.LookupService;
 import lookup.Skill;
 import users.Admin;
@@ -9,16 +10,23 @@ import volunteer.VolunteerAssignment;
 import volunteer.VolunteerService;
 import volunteer.VolunteerTask;
 
-/** MVC Controller - volunteer use cases (volunteer: apply / hours / certificate; admin: create tasks, match). */
+import java.util.List;
+
+/**
+ * MVC Controller - volunteer use cases (volunteer: apply / hours / certificate; admin: create tasks, match, auto-staff).
+ * Matching uses the ITERATOR from VolunteerService; auto-staffing goes through the CharityFacade (FACADE).
+ */
 public class VolunteerController {
 
     private VolunteerService service;
+    private CharityFacade facade;
     private VolunteerView view;
     private LookupService lookupService;
     private User currentUser;
 
-    public VolunteerController(VolunteerService service, VolunteerView view) {
+    public VolunteerController(VolunteerService service, CharityFacade facade, VolunteerView view) {
         this.service = service;
+        this.facade = facade;
         this.view = view;
     }
 
@@ -33,6 +41,8 @@ public class VolunteerController {
         view.onCertificate(e -> run(() -> requestCertificate(volunteer())));
         view.onCreateTask(e -> run(this::createTask));
         view.onMatch(e -> run(() -> view.displayMatches(requireTask(), service.matchVolunteers(requireTask()))));
+        view.onStaff(e -> run(this::staffSelected));
+        view.onAddPreference(e -> run(this::addPreference));
         refresh();
     }
 
@@ -91,6 +101,26 @@ public class VolunteerController {
         view.showStatusMessage("Availability added");
     }
 
+    private void addPreference() {
+        String p = view.getPreferenceInput();
+        if (p.isEmpty()) throw new IllegalArgumentException("Enter a preference first");
+        volunteer().addPreference(p);
+        view.clearPreference();
+        refresh();
+        view.showStatusMessage("Preference added");
+    }
+
+    private void staffSelected() {
+        if (!isAdmin()) throw new IllegalStateException("Only an admin can staff tasks");
+        VolunteerTask t = requireTask();
+        List<VolunteerAssignment> made = facade.staffTask(t);                       // FACADE
+        refresh();
+        StringBuilder sb = new StringBuilder("Auto-staffed '" + t.getTitle() + "': " + made.size() + " new assignment(s)\n");
+        for (VolunteerAssignment a : made) sb.append(" - ").append(a.getVolunteer().getFullName()).append("\n");
+        view.displayText(sb.toString());
+        view.showStatusMessage(made.size() + " volunteer(s) assigned - slots " + t.getFilledSlots() + "/" + t.getMaxSlots());
+    }
+
     private void createTask() {
         if (!isAdmin()) throw new IllegalStateException("Only an admin can create tasks");
         VolunteerTask t = service.createTask(view.getTaskTitleInput(), view.getSelectedSkills(),
@@ -126,10 +156,6 @@ public class VolunteerController {
     }
 
     public void requestCertificate(Volunteer v) {
-        String text = service.issueCertificate(v);
-        if (!v.getCertificates().isEmpty()) {
-            text += "\n\nMilestones:\n" + String.join("\n", v.getCertificates());
-        }
-        view.displayCertificate(text);
+        view.displayCertificate(service.issueCertificate(v));                       // TEMPLATE METHOD inside
     }
 }

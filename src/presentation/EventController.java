@@ -1,16 +1,25 @@
 package presentation;
 
+import event.CheckInCommand;
+import event.Command;
 import event.Event;
+import event.EventCommandInvoker;
 import event.EventRegistration;
 import event.EventService;
+import event.RegisterAttendeeCommand;
+import event.SendReminderCommand;
 import users.Admin;
 import users.User;
 
-/** MVC Controller - event use cases (browse, register, cancel; admin: create, open, cancel, check-in, remind). */
+/**
+ * MVC Controller - event use cases (browse, register, cancel; admin: create, open, cancel, check-in, remind).
+ * Register / check-in / reminders are COMMANDs run through the EventCommandInvoker, so they can be undone or scheduled.
+ */
 public class EventController {
 
     private EventService service;
     private EventView view;
+    private EventCommandInvoker invoker = new EventCommandInvoker();
     private User currentUser;
 
     public EventController(EventService service, EventView view) {
@@ -27,6 +36,8 @@ public class EventController {
         view.onCancelEvent(e -> run(this::cancelSelectedEvent));
         view.onSendReminders(e -> run(this::remindSelected));
         view.onCheckIn(e -> run(() -> checkIn(view.getSelectedRegistration())));
+        view.onUndo(e -> run(this::undoLast));
+        view.onScheduleReminder(e -> run(this::scheduleReminder));
         view.onEventSelected(this::refreshRegistrations);
         refresh();
     }
@@ -82,7 +93,9 @@ public class EventController {
 
     public void registerUser(Event e, User u) {
         requireEvent(e);
-        EventRegistration reg = service.registerAttendee(e, u);
+        RegisterAttendeeCommand cmd = new RegisterAttendeeCommand(service, e, u);
+        invoker.run(cmd);                                                            // COMMAND
+        EventRegistration reg = cmd.getRegistration();
         view.displayTicket(reg);
         refresh();
         view.showStatusMessage("Registered - ticket " + reg.getTicketNo());
@@ -118,14 +131,31 @@ public class EventController {
     private void remindSelected() {
         Event e = view.getSelectedEvent();
         requireEvent(e);
-        service.sendReminders(e);
+        invoker.run(new SendReminderCommand(service, e.getEventId()));               // COMMAND
         view.showStatusMessage("Reminders sent to " + service.getRegistrationsFor(e).stream().filter(r -> !r.isCancelled()).count() + " attendee(s)");
     }
 
     public void checkIn(EventRegistration reg) {
         if (reg == null) throw new IllegalStateException("Select an attendee first");
-        service.checkInAttendee(reg);
+        invoker.run(new CheckInCommand(service, reg.getRegistrationId()));           // COMMAND
         refreshRegistrations();
         view.showStatusMessage("Checked in: " + reg.getUser().getFullName());
     }
+
+    private void scheduleReminder() {
+        if (!isAdmin()) throw new IllegalStateException("Only an admin can schedule reminders");
+        Event e = view.getSelectedEvent();
+        requireEvent(e);
+        java.util.Date at = new java.util.Date(e.getEventDate().getTime() - 24L * 3600 * 1000);
+        invoker.schedule(new SendReminderCommand(service, e.getEventId()), at);    // COMMAND (scheduled)
+        view.showStatusMessage("Reminder scheduled for " + Ui.fmt(at) + (at.before(new java.util.Date()) ? " (now - event is within a day)" : ""));
+    }
+
+    public void undoLast() {
+        Command c = invoker.undoLast();                                             // COMMAND undo
+        refresh();
+        view.showStatusMessage("Undone: " + c);
+    }
+
+    public EventCommandInvoker getInvoker() { return invoker; }
 }

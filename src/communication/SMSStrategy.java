@@ -1,21 +1,26 @@
 package communication;
 
+import external.TwilioSmsApi;
 import users.User;
 
+/** STRATEGY (concrete) - sends through an SmsGateway (ADAPTER over Twilio). */
 public class SMSStrategy implements CommunicationStrategy {
 
-    private String gatewayUrl;
+    private SmsGateway gateway;
 
     public SMSStrategy() {
-        this.gatewayUrl = "https://sms.zakatmisr.org/send";
+        this(new TwilioSmsAdapter(new TwilioSmsApi()));
+    }
+
+    public SMSStrategy(SmsGateway gateway) {
+        this.gateway = gateway;
     }
 
     @Override
     public boolean sendNotification(User recipient, String message) {
         if (recipient == null || message == null || message.isEmpty()) return false;
-        System.out.println("[SMS via " + gatewayUrl + "] To: " + recipient.getPhone() + " | " + message);
-        return true;
+        return gateway.sendSms(recipient.getPhone(), message);
     }
 
-    public String getGatewayUrl() { return gatewayUrl; }
+    public SmsGateway getGateway() { return gateway; }
 }

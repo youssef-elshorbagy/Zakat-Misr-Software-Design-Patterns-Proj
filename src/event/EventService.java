@@ -3,14 +3,15 @@ package event;
 import communication.CommunicationService;
 import communication.EmailStrategy;
 import core.DatabaseManager;
-import donation.Donation;
 import observer.Observer;
 import observer.Subject;
+import observer.SystemEvent;
 import users.User;
 
 import java.util.ArrayList;
 import java.util.List;
 
+/** OBSERVER (Subject) and the RECEIVER of the event COMMANDs (see EventCommandInvoker). */
 public class EventService implements Subject {
 
     private List<Observer> observers = new ArrayList<>();
@@ -31,8 +32,8 @@ public class EventService implements Subject {
     }
 
     @Override
-    public void notifyObservers(Donation d) {
-        for (Observer o : observers) o.update(d);
+    public void notifyObservers(SystemEvent e) {
+        for (Observer o : observers) o.update(e);
     }
 
     public int nextEventId() { return eventCounter++; }
@@ -41,8 +42,9 @@ public class EventService implements Subject {
         if (e.getTitle() == null || e.getTitle().isBlank()) throw new IllegalArgumentException("Event title is required");
         if (e.getCapacity() <= 0) throw new IllegalArgumentException("Capacity must be at least 1");
         if (!events.contains(e)) events.add(e);
-        db.executeQuery("INSERT INTO events (id, title, type, capacity) VALUES (" + e.getEventId()
+        db.executeUpdate("INSERT INTO events (id, title, type, capacity) VALUES (" + e.getEventId()
                 + ", '" + e.getTitle() + "', '" + e.getEventType() + "', " + e.getCapacity() + ")");
+        notifyObservers(new SystemEvent(SystemEvent.EVENT_CREATED, e));
         return e;
     }
 
@@ -62,19 +64,28 @@ public class EventService implements Subject {
                 "TKT-" + e.getEventId() + "-" + String.format("%03d", registrationCounter), e, u);
         registrationCounter++;
         registrations.add(reg);
-        db.executeQuery("INSERT INTO registrations (id, event_id, user_id, ticket) VALUES ("
+        db.executeUpdate("INSERT INTO registrations (id, event_id, user_id, ticket) VALUES ("
                 + reg.getRegistrationId() + ", " + e.getEventId() + ", " + u.getUserId() + ", '" + reg.getTicketNo() + "')");
+        notifyObservers(new SystemEvent(SystemEvent.ATTENDEE_REGISTERED, reg));
         return reg;
     }
 
     public void checkInAttendee(EventRegistration reg) {
         reg.markAttended();
-        db.executeQuery("UPDATE registrations SET attended=true WHERE ticket='" + reg.getTicketNo() + "'");
+        db.executeUpdate("UPDATE registrations SET attended=true WHERE ticket='" + reg.getTicketNo() + "'");
+        notifyObservers(new SystemEvent(SystemEvent.ATTENDEE_CHECKED_IN, reg));
+    }
+
+    /** Reverses a check-in (CheckInCommand.undo). */
+    public void undoCheckIn(EventRegistration reg) {
+        reg.unmarkAttended();
+        db.executeUpdate("UPDATE registrations SET attended=false WHERE ticket='" + reg.getTicketNo() + "'");
     }
 
     public void sendReminders(Event e) {
         CommunicationService comm = new CommunicationService();
         comm.setStrategy(new EmailStrategy()); // STRATEGY reused
+        notifyObservers(new SystemEvent(SystemEvent.REMINDERS_SENT, e));
         for (EventRegistration reg : registrations) {
             if (reg.getEvent() == e && !reg.isCancelled()) {
                 comm.notifyUser(reg.getUser(), "Reminder: '" + e.getTitle() + "' at " + e.getLocation()
@@ -87,17 +98,28 @@ public class EventService implements Subject {
     public void openRegistration(Event e) {
         if ("CANCELLED".equals(e.getStatus())) throw new IllegalStateException("Event is cancelled");
         e.openRegistration();
-        db.executeQuery("UPDATE events SET status='OPEN' WHERE id=" + e.getEventId());
+        db.executeUpdate("UPDATE events SET status='OPEN' WHERE id=" + e.getEventId());
     }
 
     public void cancelEvent(Event e) {
         e.cancelEvent();
-        db.executeQuery("UPDATE events SET status='CANCELLED' WHERE id=" + e.getEventId());
+        db.executeUpdate("UPDATE events SET status='CANCELLED' WHERE id=" + e.getEventId());
     }
 
     public void cancelRegistration(EventRegistration reg) {
         reg.cancelRegistration();
-        db.executeQuery("UPDATE registrations SET cancelled=true WHERE ticket='" + reg.getTicketNo() + "'");
+        db.executeUpdate("UPDATE registrations SET cancelled=true WHERE ticket='" + reg.getTicketNo() + "'");
+        notifyObservers(new SystemEvent(SystemEvent.REGISTRATION_CANCELLED, reg));
+    }
+
+    public Event findEvent(int eventId) {
+        for (Event e : events) if (e.getEventId() == eventId) return e;
+        throw new IllegalArgumentException("Event #" + eventId + " not found");
+    }
+
+    public EventRegistration findRegistration(int registrationId) {
+        for (EventRegistration r : registrations) if (r.getRegistrationId() == registrationId) return r;
+        throw new IllegalArgumentException("Registration #" + registrationId + " not found");
     }
 
     public List<Event> getEvents() { return new ArrayList<>(events); }

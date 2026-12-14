@@ -1,11 +1,16 @@
 import beneficiary.BeneficiaryService;
 import beneficiary.Need;
+import communication.CommunicationService;
 import core.DatabaseManager;
 import event.Event;
 import event.EventService;
 import lookup.DonationCategory;
+import lookup.EventType;
+import lookup.NeedCategory;
+import lookup.PaymentMethod;
 import lookup.LookupService;
 import lookup.Skill;
+import observer.AuditLogObserver;
 import observer.DonationService;
 import observer.NotificationObserver;
 import presentation.AppFrame;
@@ -20,6 +25,7 @@ import volunteer.VolunteerService;
 
 import javax.swing.*;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Date;
 
 /** Entry point: builds the services, loads demo data and opens the Swing UI. */
@@ -34,14 +40,29 @@ public class Main {
         EventService eventService = new EventService();
         LookupService lookupService = new LookupService();
 
-        donationService.attach(new NotificationObserver());              // OBSERVER (-> STRATEGY per donor)
+        CommunicationService commService = new CommunicationService();   // STRATEGY context (shared)
+        NotificationObserver notifier = new NotificationObserver(commService); // OBSERVER (-> STRATEGY per donor)
+        AuditLogObserver audit = new AuditLogObserver();                  // OBSERVER (-> audit log in DB)
+        donationService.attach(notifier);
+        donationService.attach(audit);
+        eventService.attach(notifier);
+        eventService.attach(audit);
         seed(userService, donationService, volunteerService, eventService, beneficiaryService, lookupService);
 
         SwingUtilities.invokeLater(() -> {
             Ui.installLookAndFeel();
-            new AppFrame(userService, donationService, volunteerService, eventService, beneficiaryService, lookupService)
+            new AppFrame(userService, donationService, volunteerService, eventService, beneficiaryService, lookupService,
+                    commService)
                     .setVisible(true);
         });
+    }
+
+    private static Date nextSaturday() {
+        Calendar c = Calendar.getInstance();
+        c.set(Calendar.HOUR_OF_DAY, 11);
+        c.set(Calendar.MINUTE, 0);
+        do { c.add(Calendar.DAY_OF_MONTH, 1); } while (c.get(Calendar.DAY_OF_WEEK) != Calendar.SATURDAY);
+        return c.getTime();
     }
 
     private static Registration reg(String role, String name, String email, String phone, String pass) {
@@ -53,7 +74,8 @@ public class Main {
     static void seed(UserService users, DonationService donations, VolunteerService volunteers, EventService events,
                      BeneficiaryService beneficiaries, LookupService lookup) {
         // lookup tables
-        lookup.create(new DonationCategory(1, "ZKT", "Zakat Al-Mal", true));
+        DonationCategory zakatMal = new DonationCategory(1, "ZKT", "Zakat Al-Mal", true);
+        lookup.create(zakatMal);
         lookup.create(new DonationCategory(2, "SDQ", "Sadaqah Jariyah", false));
         lookup.create(new DonationCategory(3, "RMD", "Ramadan Food Baskets", false));
         Skill teaching = new Skill(4, "TCH", "Teaching", "Teaching and tutoring");
@@ -80,27 +102,26 @@ public class Main {
         Registration f = reg("Beneficiary", "Fatma Mahmoud", "fatma@mail.com", "01077778888", "fatma2026");
         f.nationalId = "29001011234567"; f.familySize = 5; f.monthlyIncome = 3000;
         Beneficiary fatma = (Beneficiary) users.createAccount(f);
-        beneficiaries.registerNeed(fatma, new Need(beneficiaries.nextNeedId(), "Medical", "HIGH", 4000));
-        beneficiaries.registerNeed(fatma, new Need(beneficiaries.nextNeedId(), "Food", "MEDIUM", 1500));
+        beneficiaries.registerNeed(fatma, new Need(beneficiaries.nextNeedId(), NeedCategory.MEDICAL, "HIGH", 4000));
+        beneficiaries.registerNeed(fatma, new Need(beneficiaries.nextNeedId(), NeedCategory.FOOD, "MEDIUM", 1500));
 
         // donations
-        donations.processDonation("zakat", ahmed, 5000);
+        donations.processDonation("zakat", ahmed, 5000, null, 1, false, 0, zakatMal, PaymentMethod.ONLINE);
         donations.processDonation("sadaqah", mona, 300, "Ramadan Food Baskets", 1, false, 0);
 
         // events
         long day = 24L * 3600 * 1000;
-        Event iftar = new Event(events.nextEventId(), "Ramadan Charity Iftar", "Fundraiser",
+        Event iftar = new Event(events.nextEventId(), "Ramadan Charity Iftar", EventType.FUNDRAISER,
                 new Date(System.currentTimeMillis() + 14 * day), "Cairo Opera House Garden", 100);
         events.createEvent(iftar);
         events.openRegistration(iftar);
-        Event workshop = new Event(events.nextEventId(), "Volunteer Orientation", "Workshop",
+        Event workshop = new Event(events.nextEventId(), "Volunteer Orientation", EventType.WORKSHOP,
                 new Date(System.currentTimeMillis() + 5 * day), "Giza Community Hall", 30);
         events.createEvent(workshop);
         events.openRegistration(workshop);
 
         // volunteer tasks
-        volunteers.createTask("Teach kids at the orphanage", Arrays.asList(teaching),
-                new Date(System.currentTimeMillis() + 3 * day), 2);
+        volunteers.createTask("Teach kids at the orphanage", Arrays.asList(teaching), nextSaturday(), 2); // Sara is free on Saturdays
         volunteers.createTask("Pack food baskets", Arrays.<Skill>asList(),
                 new Date(System.currentTimeMillis() + 7 * day), 10);
     }

@@ -1,8 +1,9 @@
 package presentation;
 
 import beneficiary.AidDistribution;
-import beneficiary.BeneficiaryService;
+import beneficiary.IBeneficiaryService;
 import beneficiary.Need;
+import core.CharityFacade;
 import donation.Donation;
 import observer.DonationService;
 import users.Admin;
@@ -12,16 +13,21 @@ import users.User;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** MVC Controller - beneficiary use cases (submit needs, impact) and admin aid distribution. */
+/**
+ * MVC Controller - beneficiary use cases (submit needs, impact, confirm receipt) and admin aid distribution.
+ * Talks to an IBeneficiaryService (normally the PROXY) and distributes aid through the CharityFacade (FACADE).
+ */
 public class BeneficiaryController {
 
-    private BeneficiaryService service;
+    private IBeneficiaryService service;
+    private CharityFacade facade;
     private BeneficiaryView view;
     private DonationService donationService;
     private User currentUser;
 
-    public BeneficiaryController(BeneficiaryService service, BeneficiaryView view) {
+    public BeneficiaryController(IBeneficiaryService service, CharityFacade facade, BeneficiaryView view) {
         this.service = service;
+        this.facade = facade;
         this.view = view;
     }
 
@@ -31,13 +37,14 @@ public class BeneficiaryController {
         view.onSubmitNeed(e -> run(this::submitFromForm));
         view.onImpact(e -> run(() -> view.displayImpactReport(service.evaluateImpact(beneficiary()))));
         view.onDistribute(e -> run(this::distributeSelected));
+        view.onConfirmReceipt(e -> run(this::confirmSelected));
         refresh();
     }
 
     private void run(Runnable r) {
         try {
             r.run();
-        } catch (IllegalArgumentException | IllegalStateException ex) {
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException ex) {
             view.showError(ex.getMessage());
         }
     }
@@ -91,11 +98,20 @@ public class BeneficiaryController {
     }
 
     public void distributeAid(Donation d, Need n) {
-        AidDistribution aid = service.distributeAid(d, n);
-        aid.confirmReceipt();
+        AidDistribution aid = facade.fulfilNeed(d, n);                               // FACADE
         refresh();
         view.displayAidStatus(aid);
         view.showStatusMessage("Distributed " + Ui.money(aid.getAmount()) + " from donation #" + d.getDonationId()
-                + " to need #" + n.getNeedId());
+                + " to need #" + n.getNeedId() + " - approve it in the Administration tab");
+    }
+
+    /** STATE - only legal when the aid is DELIVERED. */
+    private void confirmSelected() {
+        AidDistribution a = view.getSelectedAid();
+        if (a == null) throw new IllegalStateException("Select an aid row first");
+        if (!beneficiary().getNeeds().contains(a.getNeed())) throw new SecurityException("Not your aid");
+        a.confirmReceipt();
+        refresh();
+        view.showStatusMessage("Receipt confirmed for aid #" + a.getDistributionId());
     }
 }

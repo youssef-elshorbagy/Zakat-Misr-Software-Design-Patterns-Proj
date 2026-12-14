@@ -1,30 +1,42 @@
 package beneficiary;
 
 import donation.Donation;
+import lookup.ResourceType;
 
 import java.util.Date;
 
-/** MVC Model */
+/** MVC Model + STATE PATTERN (context): approve / deliver / confirmReceipt / cancel delegate to the current state. */
 public class AidDistribution {
 
     private int distributionId;
     private double amount;
-    private String resourceType;
+    private ResourceType resourceType;
     private Date distributionDate;
-    private String status;
+    private DistributionState state;
     private Need need;         // association: satisfies
     private Donation donation; // association: funded by
 
-    public AidDistribution(int distributionId, double amount, String resourceType) {
+    public AidDistribution(int distributionId, double amount, ResourceType resourceType) {
         this.distributionId = distributionId;
         this.amount = amount;
         this.resourceType = resourceType;
         this.distributionDate = new Date();
-        this.status = "PENDING";
+        this.state = new PendingState();
     }
 
-    public void confirmReceipt() {
-        this.status = "RECEIVED";
+    public void setState(DistributionState s) { this.state = s; }
+
+    public void approve() { state.approve(this); }
+
+    public void deliver() { state.deliver(this); }
+
+    public void confirmReceipt() { state.confirm(this); }
+
+    public void cancel() { state.cancel(this); }
+
+    /** Called by a state when the distribution is cancelled: the need gets its funding back. */
+    void releaseFunds() {
+        if (need != null) need.release(amount);
     }
 
     public void link(Donation donation, Need need) { this.donation = donation; this.need = need; }
@@ -33,7 +45,9 @@ public class AidDistribution {
 
     public int getDistributionId() { return distributionId; }
     public double getAmount() { return amount; }
-    public String getResourceType() { return resourceType; }
+    public ResourceType getResourceType() { return resourceType; }
     public Date getDistributionDate() { return distributionDate; }
-    public String getStatus() { return status; }
+    public DistributionState getState() { return state; }
+    public String getStatus() { return state.getName(); }
+    public boolean isCancelled() { return state instanceof CancelledState; }
 }

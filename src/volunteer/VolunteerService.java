@@ -1,6 +1,8 @@
 package volunteer;
 
 import core.DatabaseManager;
+import document.VolunteerCertificate;
+import iterator.Iterator;
 import users.Volunteer;
 
 import lookup.Skill;
@@ -9,10 +11,11 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+/** Volunteer use cases. Keeps volunteers in a VolunteerCollection and matches them with its ITERATOR. */
 public class VolunteerService {
 
     private DatabaseManager db = DatabaseManager.getInstance();
-    private final List<Volunteer> volunteers = new ArrayList<>(); // in-memory table
+    private final VolunteerCollection volunteers = new VolunteerCollection(); // ITERATOR aggregate
     private final List<VolunteerTask> tasks = new ArrayList<>();
     private final List<VolunteerAssignment> assignments = new ArrayList<>();
     private int assignmentCounter = 1;
@@ -21,17 +24,12 @@ public class VolunteerService {
     public void registerVolunteer(Volunteer v) {
         if (volunteers.contains(v)) return;
         volunteers.add(v);
-        db.executeQuery("INSERT INTO volunteers (id, name) VALUES (" + v.getUserId() + ", '" + v.getFullName() + "')");
+        db.executeUpdate("INSERT INTO volunteers (id, name) VALUES (" + v.getUserId() + ", '" + v.getFullName() + "')");
     }
 
-    public List<Volunteer> matchVolunteers(VolunteerTask task) {
-        List<Volunteer> matched = new ArrayList<>();
-        for (Volunteer v : volunteers) {
-            if (v.getSkills().containsAll(task.getRequiredSkills())) {
-                matched.add(v);
-            }
-        }
-        return matched;
+    /** CR7 - volunteers that fit the task by skills, availability and preferences. */
+    public Iterator<Volunteer> matchVolunteers(VolunteerTask task) {
+        return volunteers.createSkillMatchIterator(task);
     }
 
     public VolunteerAssignment assign(Volunteer v, VolunteerTask task) {
@@ -48,17 +46,16 @@ public class VolunteerService {
         task.reserveSlot();
         VolunteerAssignment a = new VolunteerAssignment(assignmentCounter++, v, task);
         assignments.add(a);
-        db.executeQuery("INSERT INTO assignments (id, volunteer_id, task_id) VALUES ("
+        db.executeUpdate("INSERT INTO assignments (id, volunteer_id, task_id) VALUES ("
                 + a.getAssignmentId() + ", " + v.getUserId() + ", " + task.getTaskId() + ")");
         return a;
     }
 
     public String issueCertificate(Volunteer v) {
-        if (v.getTotalHours() < 1) {
+        if (v.getTotalHours() <= 0) {
             return "No certificate: " + v.getFullName() + " has no logged volunteer hours yet";
         }
-        return "CERTIFICATE OF APPRECIATION - Awarded to " + v.getFullName()
-                + " for " + v.getTotalHours() + " volunteer hours at Zakat Misr";
+        return new VolunteerCertificate(v).generate();                              // TEMPLATE METHOD
     }
 
     // ---- tasks & lists used by the UI ----
@@ -68,13 +65,13 @@ public class VolunteerService {
         if (date == null) throw new IllegalArgumentException("Task date is required");
         VolunteerTask t = new VolunteerTask(taskCounter++, title.trim(), new ArrayList<>(requiredSkills), date, maxSlots);
         tasks.add(t);
-        db.executeQuery("INSERT INTO tasks (id, title, slots) VALUES (" + t.getTaskId() + ", '" + t.getTitle() + "', " + maxSlots + ")");
+        db.executeUpdate("INSERT INTO tasks (id, title, slots) VALUES (" + t.getTaskId() + ", '" + t.getTitle() + "', " + maxSlots + ")");
         return t;
     }
 
     public List<VolunteerTask> getTasks() { return new ArrayList<>(tasks); }
     public List<VolunteerAssignment> getAssignments() { return new ArrayList<>(assignments); }
-    public List<Volunteer> getVolunteers() { return new ArrayList<>(volunteers); }
+    public List<Volunteer> getVolunteers() { return volunteers.toList(); }
 
     public List<VolunteerAssignment> getAssignmentsFor(Volunteer v) {
         List<VolunteerAssignment> r = new ArrayList<>();

@@ -12,6 +12,8 @@ public abstract class DonationDecorator extends Donation {
     public DonationDecorator(Donation d) {
         super(d.getDonor(), d.getAmount(), d.getDonationId(), d.getDate());
         this.wrappedDonation = d;
+        this.category = d.getCategory();
+        this.paymentMethod = d.getPaymentMethod();
     }
 
     @Override

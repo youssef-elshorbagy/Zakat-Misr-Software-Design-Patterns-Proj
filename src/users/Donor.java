@@ -18,6 +18,13 @@ public class Donor extends User {
         this.preferredChannel = preferredChannel;
     }
 
+    /** Copy constructor - turns another user into a donor (admin role change). */
+    public Donor(User src) {
+        super(src);
+        this.address = "";
+        this.preferredChannel = "email";
+    }
+
     public List<Donation> getDonationHistory() {
         return new ArrayList<>(donationHistory);
     }

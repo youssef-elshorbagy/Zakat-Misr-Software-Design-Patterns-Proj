@@ -1,5 +1,6 @@
 package volunteer;
 
+import event.Event;
 import lookup.Skill;
 
 import java.util.Date;
@@ -11,6 +12,7 @@ public class VolunteerTask {
     private int taskId;
     private String title;
     private List<Skill> requiredSkills;
+    private Event event;     // optional: the event this task supports
     private Date taskDate;
     private int maxSlots;
     private String status;
@@ -43,6 +45,8 @@ public class VolunteerTask {
     public int getTaskId() { return taskId; }
     public String getTitle() { return title; }
     public List<Skill> getRequiredSkills() { return requiredSkills; }
+    public Event getEvent() { return event; }
+    public void setEvent(Event event) { this.event = event; }
     public Date getTaskDate() { return taskDate; }
     public int getMaxSlots() { return maxSlots; }
     public int getFilledSlots() { return filledSlots; }

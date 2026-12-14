@@ -8,18 +8,25 @@ import donation.Donation;
 import users.Donor;
 
 /**
- * OBSERVER (concrete observer) - picks a STRATEGY from the donor's preferredChannel.
+ * OBSERVER (concrete observer) - thanks the donor when a donation is received.
+ * Picks a STRATEGY from the donor's preferredChannel (CR5).
  */
 public class NotificationObserver implements Observer {
 
     private CommunicationService commService;
 
     public NotificationObserver() {
-        this.commService = new CommunicationService();
+        this(new CommunicationService());
+    }
+
+    public NotificationObserver(CommunicationService commService) {
+        this.commService = commService;
     }
 
     @Override
-    public void update(Donation d) {
+    public void update(SystemEvent e) {
+        if (!SystemEvent.DONATION_RECEIVED.equals(e.getEventType()) || !(e.getPayload() instanceof Donation)) return;
+        Donation d = (Donation) e.getPayload();
         Donor donor = d.getDonor();
         String channel = donor.getPreferredChannel() == null ? "email" : donor.getPreferredChannel().toLowerCase();
 

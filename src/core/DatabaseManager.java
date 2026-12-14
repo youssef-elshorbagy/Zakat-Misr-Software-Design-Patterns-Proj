@@ -26,6 +26,12 @@ public class DatabaseManager {
         System.out.println("[DB] " + sql);
     }
 
+    /** Write statement (INSERT / UPDATE / DELETE). Returns the number of affected rows (simulated: 1). */
+    public int executeUpdate(String sql) {
+        System.out.println("[DB] " + sql);
+        return 1;
+    }
+
     public String getConnectionString() {
         return connectionString;
     }

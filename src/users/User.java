@@ -12,6 +12,7 @@ public abstract class User {
     protected String email;
     protected String phone;
     protected String passwordHash;
+    protected boolean active = true;
 
     protected User(int userId, String fullName, String email, String phone, String password) {
         this.userId = userId;
@@ -21,8 +22,18 @@ public abstract class User {
         this.passwordHash = hash(password);
     }
 
+    /** Copy constructor (keeps id, profile and password) - used for role changes and masked copies. */
+    protected User(User src) {
+        this.userId = src.userId;
+        this.fullName = src.fullName;
+        this.email = src.email;
+        this.phone = src.phone;
+        this.passwordHash = src.passwordHash;
+        this.active = src.active;
+    }
+
     public boolean login(String email, String pass) {
-        return this.email.equalsIgnoreCase(email) && this.passwordHash.equals(hash(pass));
+        return active && this.email.equalsIgnoreCase(email) && this.passwordHash.equals(hash(pass));
     }
 
     public void updateProfile(String name, String phone) {
@@ -54,4 +65,7 @@ public abstract class User {
     public String getFullName() { return fullName; }
     public String getEmail() { return email; }
     public String getPhone() { return phone; }
+    public boolean isActive() { return active; }
+    public void activate() { this.active = true; }
+    public void deactivate() { this.active = false; }
 }

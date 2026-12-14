@@ -1,16 +1,19 @@
 package beneficiary;
 
 import core.DatabaseManager;
+import document.ImpactReport;
 import donation.Donation;
+import lookup.PaymentMethod;
+import lookup.ResourceType;
 import users.Beneficiary;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public class BeneficiaryService {
+/** Real subject behind BeneficiaryServiceProxy (PROXY). Uses the DatabaseManager SINGLETON. */
+public class BeneficiaryService implements IBeneficiaryService {
 
     private static final double INCOME_PER_PERSON_LIMIT = 2000; // EGP per month
     private DatabaseManager db = DatabaseManager.getInstance();
@@ -19,15 +22,16 @@ public class BeneficiaryService {
     private final List<Beneficiary> beneficiaries = new ArrayList<>();
     private final Map<Need, Beneficiary> needOwners = new LinkedHashMap<>();
     private final List<AidDistribution> distributions = new ArrayList<>();
-    private final Map<Integer, Double> allocatedPerDonation = new HashMap<>();
 
+    @Override
     public void registerBeneficiary(Beneficiary b) {
         if (beneficiaries.contains(b)) return;
         beneficiaries.add(b);
-        db.executeQuery("INSERT INTO beneficiaries (id, name, national_id) VALUES (" + b.getUserId()
+        db.executeUpdate("INSERT INTO beneficiaries (id, name, national_id) VALUES (" + b.getUserId()
                 + ", '" + b.getFullName() + "', '" + b.getNationalId() + "')");
     }
 
+    @Override
     public boolean verifyEligibility(Beneficiary b) {
         boolean validId = b.getNationalId() != null && b.getNationalId().matches("\\d{14}");
         boolean validFamily = b.getFamilySize() > 0;
@@ -35,9 +39,11 @@ public class BeneficiaryService {
         return validId && validFamily && lowIncome;
     }
 
+    @Override
     public int nextNeedId() { return needCounter++; }
 
     /** Records a need for an eligible beneficiary. */
+    @Override
     public void registerNeed(Beneficiary b, Need n) {
         if (!verifyEligibility(b)) {
             throw new IllegalStateException(b.getFullName() + " is not eligible for aid");
@@ -45,15 +51,20 @@ public class BeneficiaryService {
         if (n.getAmountRequired() <= 0) throw new IllegalArgumentException("Amount required must be positive");
         b.submitNeed(n);
         needOwners.put(n, b);
-        db.executeQuery("INSERT INTO needs (id, beneficiary_id, category, amount) VALUES (" + n.getNeedId() + ", "
+        db.executeUpdate("INSERT INTO needs (id, beneficiary_id, category, amount) VALUES (" + n.getNeedId() + ", "
                 + b.getUserId() + ", '" + n.getCategory() + "', " + n.getAmountRequired() + ")");
     }
 
     /** How much of this donation has not been given to any need yet. */
+    @Override
     public double getAvailable(Donation d) {
-        return d.getAmount() - allocatedPerDonation.getOrDefault(d.getDonationId(), 0.0);
+        double used = 0;
+        for (AidDistribution a : distributions)
+            if (!a.isCancelled() && a.getDonation().getDonationId() == d.getDonationId()) used += a.getAmount();
+        return d.getAmount() - used;
     }
 
+    @Override
     public AidDistribution distributeAid(Donation d, Need need) {
         if (need.isFulfilled()) {
             throw new IllegalStateException("Need #" + need.getNeedId() + " is already fulfilled");
@@ -63,33 +74,31 @@ public class BeneficiaryService {
             throw new IllegalStateException("Donation #" + d.getDonationId() + " is already fully distributed");
         }
         double amount = Math.min(available, need.getRemaining());
-        AidDistribution aid = new AidDistribution(distributionCounter++, amount, need.getCategory());
+        AidDistribution aid = new AidDistribution(distributionCounter++, amount,
+                d.getPaymentMethod() == PaymentMethod.IN_KIND ? ResourceType.GOODS : ResourceType.CASH);
         aid.link(d, need);
         need.fund(amount);
-        allocatedPerDonation.merge(d.getDonationId(), amount, Double::sum);
         distributions.add(aid);
-        db.executeQuery("INSERT INTO aid_distributions (id, donation_id, need_id, amount) VALUES ("
+        db.executeUpdate("INSERT INTO aid_distributions (id, donation_id, need_id, amount) VALUES ("
                 + aid.getDistributionId() + ", " + d.getDonationId() + ", " + need.getNeedId() + ", " + amount + ")");
         return aid;
     }
 
+    @Override
     public String evaluateImpact(Beneficiary b) {
-        int total = b.getNeeds().size();
-        long fulfilled = b.getNeeds().stream().filter(Need::isFulfilled).count();
-        return "IMPACT REPORT for " + b.getFullName() + " (family of " + b.getFamilySize() + "): "
-                + fulfilled + " of " + total + " needs fulfilled"
-                + (total > 0 ? " (" + (fulfilled * 100 / total) + "%)" : "");
+        return new ImpactReport(b, getDistributionsFor(b)).generate();             // TEMPLATE METHOD
     }
 
     // ---- lists used by the UI ----
     public List<Beneficiary> getBeneficiaries() { return new ArrayList<>(beneficiaries); }
-    public List<Need> getAllNeeds() { return new ArrayList<>(needOwners.keySet()); }
-    public Beneficiary getOwner(Need n) { return needOwners.get(n); }
-    public List<AidDistribution> getDistributions() { return new ArrayList<>(distributions); }
+    @Override public List<Need> getAllNeeds() { return new ArrayList<>(needOwners.keySet()); }
+    @Override public Beneficiary getOwner(Need n) { return needOwners.get(n); }
+    @Override public List<AidDistribution> getDistributions() { return new ArrayList<>(distributions); }
 
+    @Override
     public List<AidDistribution> getDistributionsFor(Beneficiary b) {
         List<AidDistribution> r = new ArrayList<>();
-        for (AidDistribution a : distributions) if (needOwners.get(a.getNeed()) == b) r.add(a);
+        for (AidDistribution a : distributions) if (b.getNeeds().contains(a.getNeed())) r.add(a);
         return r;
     }
 

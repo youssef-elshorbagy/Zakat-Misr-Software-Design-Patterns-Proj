@@ -16,7 +16,7 @@ public class LookupService {
             throw new IllegalArgumentException("Lookup item with id " + item.getId() + " already exists");
         }
         items.add(item);
-        db.executeQuery("INSERT INTO lookup (id, code, name) VALUES (" + item.getId() + ", '"
+        db.executeUpdate("INSERT INTO lookup (id, code, name) VALUES (" + item.getId() + ", '"
                 + item.getCode() + "', '" + item.getName() + "')");
     }
 
@@ -39,7 +39,7 @@ public class LookupService {
             ((Skill) existing).setDescription(((Skill) item).getDescription());
         if (existing instanceof DonationCategory && item instanceof DonationCategory)
             ((DonationCategory) existing).setTaxDeductible(((DonationCategory) item).isTaxDeductible());
-        db.executeQuery("UPDATE lookup SET code='" + item.getCode() + "', name='" + item.getName()
+        db.executeUpdate("UPDATE lookup SET code='" + item.getCode() + "', name='" + item.getName()
                 + "' WHERE id=" + item.getId());
     }
 
@@ -48,7 +48,7 @@ public class LookupService {
         if (!removed) {
             throw new IllegalArgumentException("Lookup item with id " + id + " not found");
         }
-        db.executeQuery("DELETE FROM lookup WHERE id=" + id);
+        db.executeUpdate("DELETE FROM lookup WHERE id=" + id);
     }
 
     public LookupItem findById(int id) {
@@ -62,14 +62,14 @@ public class LookupService {
         return max + 1;
     }
 
-    /** Active skills only (used by volunteer screens). */
+
     public List<Skill> getActiveSkills() {
         List<Skill> r = new ArrayList<>();
         for (LookupItem i : items) if (i instanceof Skill && i.isActive()) r.add((Skill) i);
         return r;
     }
 
-    /** Active donation categories only (used by the donation form). */
+
     public List<DonationCategory> getActiveCategories() {
         List<DonationCategory> r = new ArrayList<>();
         for (LookupItem i : items) if (i instanceof DonationCategory && i.isActive()) r.add((DonationCategory) i);
