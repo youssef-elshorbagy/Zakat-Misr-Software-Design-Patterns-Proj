@@ -24,6 +24,9 @@ public class EventRegistration {
         attended = true;
     }
 
+    /** Reverses markAttended (used by CheckInCommand.undo). */
+    public void unmarkAttended() { attended = false; }
+
     public void cancelRegistration() {
         if (!cancelled) {
             cancelled = true;

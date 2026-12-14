@@ -1,5 +1,6 @@
 package presentation;
 
+import iterator.Iterator;
 import lookup.Skill;
 import users.Volunteer;
 import volunteer.VolunteerAssignment;
@@ -30,6 +31,8 @@ public class VolunteerView extends JPanel {
     private final JLabel skillsLbl = new JLabel(" ");
     private final JComboBox<Skill> skillChoice = new JComboBox<>();
     private final JTextField availability = new JTextField(16);
+    private final JTextField preference = new JTextField(12);
+    private final JButton addPrefBtn = Ui.button("Add preference");
     private final JButton addSkillBtn = Ui.button("Add skill"), addAvailBtn = Ui.button("Add availability"),
             applyBtn = Ui.button("Apply for selected task"), hoursBtn = Ui.button("Record hours"),
             cancelAsgBtn = Ui.button("Cancel selected assignment"), certBtn = Ui.button("Request certificate");
@@ -40,7 +43,8 @@ public class VolunteerView extends JPanel {
     private final JSpinner slots = new JSpinner(new SpinnerNumberModel(3, 1, 500, 1));
     private final DefaultListModel<Skill> skillListModel = new DefaultListModel<>();
     private final JList<Skill> skillList = new JList<>(skillListModel);
-    private final JButton createTaskBtn = Ui.button("Create task"), matchBtn = Ui.button("Show matching volunteers");
+    private final JButton createTaskBtn = Ui.button("Create task"), matchBtn = Ui.button("Show matching volunteers"),
+            staffBtn = Ui.button("Auto-staff selected task");
 
     public VolunteerView(boolean admin) {
         super(new BorderLayout(10, 10));
@@ -75,16 +79,17 @@ public class VolunteerView extends JPanel {
             north.setPreferredSize(new Dimension(500, 215));
             add(Ui.section("Create volunteer task", north), BorderLayout.WEST);
         } else {
-            JPanel p = new JPanel(new GridLayout(3, 1));
+            JPanel p = new JPanel(new GridLayout(4, 1));
             p.add(skillsLbl);
             p.add(Ui.flow(new JLabel("Skill:"), skillChoice, addSkillBtn));
             p.add(Ui.flow(new JLabel("Available (e.g. Saturday 10:00-16:00):"), availability, addAvailBtn));
+            p.add(Ui.flow(new JLabel("Preferred work (word in task title, e.g. teach):"), preference, addPrefBtn));
             add(Ui.section("My skills and availability", p), BorderLayout.NORTH);
         }
 
         JPanel tasks = new JPanel(new BorderLayout());
         tasks.add(Ui.scroll(tasksTable, 110), BorderLayout.CENTER);
-        tasks.add(admin ? Ui.flow(matchBtn) : Ui.flow(applyBtn), BorderLayout.SOUTH);
+        tasks.add(admin ? Ui.flow(matchBtn, staffBtn) : Ui.flow(applyBtn), BorderLayout.SOUTH);
         JPanel asg = new JPanel(new BorderLayout());
         asg.add(Ui.scroll(asgTable, 90), BorderLayout.CENTER);
         asg.add(admin ? Ui.flow(cancelAsgBtn)
@@ -134,15 +139,24 @@ public class VolunteerView extends JPanel {
                 : v.getSkills().stream().map(Skill::getName).collect(Collectors.joining(", "));
         skillsLbl.setText("  Skills: " + skills + "   |   Availability: "
                 + (v.getAvailability().isEmpty() ? "not set" : String.join("; ", v.getAvailability()))
+                + "   |   Preferences: " + (v.getPreferences().isEmpty() ? "any" : String.join(", ", v.getPreferences()))
                 + "   |   Total hours: " + v.getTotalHours());
     }
 
-    public void displayMatches(VolunteerTask t, List<Volunteer> matches) {
-        StringBuilder sb = new StringBuilder("Volunteers matching '" + t.getTitle() + "':\n");
-        if (matches.isEmpty()) sb.append("(none)\n");
-        for (Volunteer v : matches) sb.append(" - ").append(v.getFullName()).append(" <").append(v.getEmail()).append(">\n");
+    /** Walks the ITERATOR handed out by VolunteerService.matchVolunteers. */
+    public void displayMatches(VolunteerTask t, Iterator<Volunteer> matches) {
+        StringBuilder sb = new StringBuilder("Volunteers matching '" + t.getTitle() + "' (skills, availability, preferences):\n");
+        int n = 0;
+        while (matches.hasNext()) {
+            Volunteer v = matches.next();
+            sb.append(" - ").append(v.getFullName()).append(" <").append(v.getEmail()).append(">\n");
+            n++;
+        }
+        if (n == 0) sb.append("(none)\n");
         output.setText(sb.toString());
     }
+
+    public void displayText(String text) { output.setText(text); }
 
     public void setSkillChoices(List<Skill> skills) {
         skillChoice.removeAllItems();
@@ -162,6 +176,8 @@ public class VolunteerView extends JPanel {
     public Skill getChosenSkill() { return (Skill) skillChoice.getSelectedItem(); }
     public String getAvailabilityInput() { return availability.getText().trim(); }
     public void clearAvailability() { availability.setText(""); }
+    public String getPreferenceInput() { return preference.getText().trim(); }
+    public void clearPreference() { preference.setText(""); }
     public double getHours() { return ((Number) hours.getValue()).doubleValue(); }
     public String getTaskTitleInput() { return taskTitle.getText(); }
     public String getTaskDateInput() { return taskDate.getText(); }
@@ -177,4 +193,6 @@ public class VolunteerView extends JPanel {
     public void onCertificate(ActionListener l) { certBtn.addActionListener(l); }
     public void onCreateTask(ActionListener l) { createTaskBtn.addActionListener(l); }
     public void onMatch(ActionListener l) { matchBtn.addActionListener(l); }
+    public void onStaff(ActionListener l) { staffBtn.addActionListener(l); }
+    public void onAddPreference(ActionListener l) { addPrefBtn.addActionListener(l); }
 }

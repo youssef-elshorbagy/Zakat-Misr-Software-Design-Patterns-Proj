@@ -1,7 +1,6 @@
 package observer;
 
-import donation.Donation;
-
+/** OBSERVER PATTERN (observer interface). */
 public interface Observer {
-    void update(Donation d);
+    void update(SystemEvent e);
 }

@@ -1,6 +1,10 @@
 package presentation;
 
+import document.DonationReceipt;
+import document.TaxReceipt;
 import donation.Donation;
+import lookup.DonationCategory;
+import lookup.PaymentMethod;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -21,6 +25,10 @@ public class DonationView extends JPanel {
     private final JCheckBox recurring = new JCheckBox("Repeat every n months");
     private final JSpinner months = new JSpinner(new SpinnerNumberModel(1, 1, 12, 1));
     private final JButton donateBtn = Ui.button("Donate");
+    private final JComboBox<PaymentMethod> payment = new JComboBox<>(new PaymentMethod[]{PaymentMethod.ONLINE, PaymentMethod.CHEQUE});
+    private final JComboBox<Object> category = new JComboBox<>();
+    private final JButton taxBtn = Ui.button("Tax receipt");
+    private Donation current;
     private final JTextArea receipt = Ui.textArea(8);
     private final DefaultTableModel historyModel = Ui.model("Receipt", "Date", "Type", "Amount", "Details");
     private final JTable history = Ui.table(historyModel);
@@ -50,19 +58,31 @@ public class DonationView extends JPanel {
         detailPanel.add(zakatInfo, "Zakat");
         detailPanel.add(sadaqah, "Sadaqah");
         detailPanel.add(inkind, "In-kind");
-        type.addActionListener(e -> detailCards.show(detailPanel, (String) type.getSelectedItem()));
+        type.addActionListener(e -> {
+            detailCards.show(detailPanel, (String) type.getSelectedItem());
+            payment.setEnabled(!"In-kind".equals(type.getSelectedItem()));   // goods go through the warehouse adapter
+        });
+        category.addItem("(no category)");
+        category.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
+                Object shown = v instanceof DonationCategory ? ((DonationCategory) v).getName()
+                        + (((DonationCategory) v).isTaxDeductible() ? " (tax deductible)" : "") : v;
+                return super.getListCellRendererComponent(l, shown, i, s, f);
+            }
+        });
 
         JPanel form = new JPanel();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.add(Ui.flow(new JLabel("Type:"), type, new JLabel("Amount / value (EGP):"), amount));
         form.add(detailPanel);
+        form.add(Ui.flow(new JLabel("Category:"), category, new JLabel("Pay by:"), payment));
         form.add(Ui.flow(anonymous, recurring, months, new JLabel("month(s)")));
-        form.add(Ui.flow(donateBtn));
+        form.add(Ui.flow(donateBtn, taxBtn));
 
         JPanel top = new JPanel(new GridLayout(1, 2, 10, 0));
         top.add(Ui.section("New donation", form));
         top.add(Ui.section("Receipt", new JScrollPane(receipt)));
-        top.setPreferredSize(new Dimension(800, 210));
+        top.setPreferredSize(new Dimension(800, 250));
 
         history.getSelectionModel().addListSelectionListener(e -> {
             if (e.getValueIsAdjusting()) return;
@@ -77,12 +97,14 @@ public class DonationView extends JPanel {
 
     // ---- diagram methods ----
     public void displayReceipt(Donation d) {
-        receipt.setText("----------- DONATION RECEIPT -----------\n"
-                + "Receipt No : " + d.getDonationId() + "\n"
-                + "Date       : " + Ui.fmt(d.getDate()) + "\n"
-                + "Amount     : " + Ui.money(d.getAmount()) + "\n"
-                + "Details    : " + d.getDescription() + "\n"
-                + "----------------------------------------");
+        current = d;
+        receipt.setText(new DonationReceipt(d).generate());                        // TEMPLATE METHOD
+        receipt.setCaretPosition(0);
+    }
+
+    /** CR4 - throws IllegalStateException when the donation's category is not tax deductible. */
+    public void displayTaxReceipt(Donation d) {
+        receipt.setText(new TaxReceipt(d).generate());                              // TEMPLATE METHOD
         receipt.setCaretPosition(0);
     }
 
@@ -111,6 +133,12 @@ public class DonationView extends JPanel {
         for (String n : names) campaign.addItem(n);
     }
 
+    public void setCategories(List<DonationCategory> cats) {
+        category.removeAllItems();
+        category.addItem("(no category)");
+        for (DonationCategory c : cats) category.addItem(c);
+    }
+
     public void clearForm() { amount.setText(""); anonymous.setSelected(false); recurring.setSelected(false); months.setEnabled(false); }
 
     // ---- getters ----
@@ -119,9 +147,19 @@ public class DonationView extends JPanel {
     public String getDetail() {
         return "Sadaqah".equals(type.getSelectedItem()) ? String.valueOf(campaign.getSelectedItem()) : itemName.getText();
     }
+    public DonationCategory getSelectedCategory() {
+        Object o = category.getSelectedItem();
+        return o instanceof DonationCategory ? (DonationCategory) o : null;
+    }
+    /** null for in-kind donations (they always use the warehouse). */
+    public PaymentMethod getPaymentMethod() {
+        return "In-kind".equals(type.getSelectedItem()) ? null : (PaymentMethod) payment.getSelectedItem();
+    }
+    public Donation getCurrentDonation() { return current; }
     public int getQuantity() { return (Integer) quantity.getValue(); }
     public boolean isAnonymous() { return anonymous.isSelected(); }
     public int getRecurringMonths() { return recurring.isSelected() ? (Integer) months.getValue() : 0; }
 
     public void onDonate(ActionListener l) { donateBtn.addActionListener(l); }
+    public void onTaxReceipt(ActionListener l) { taxBtn.addActionListener(l); }
 }

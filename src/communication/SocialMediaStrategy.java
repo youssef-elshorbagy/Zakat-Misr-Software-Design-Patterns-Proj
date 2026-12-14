@@ -1,22 +1,27 @@
 package communication;
 
+import external.FacebookGraphApi;
 import users.User;
 
+/** STRATEGY (concrete) - sends a direct message through a SocialMediaGateway (ADAPTER over Facebook). */
 public class SocialMediaStrategy implements CommunicationStrategy {
 
-    private String platformApi;
+    private SocialMediaGateway gateway;
 
     public SocialMediaStrategy() {
-        this.platformApi = "https://api.social.zakatmisr.org";
+        this(new FacebookAdapter(new FacebookGraphApi()));
+    }
+
+    public SocialMediaStrategy(SocialMediaGateway gateway) {
+        this.gateway = gateway;
     }
 
     @Override
     public boolean sendNotification(User recipient, String message) {
         if (recipient == null || message == null || message.isEmpty()) return false;
-        System.out.println("[SOCIAL via " + platformApi + "] To: @" + recipient.getFullName().replace(" ", "").toLowerCase()
-                + " | " + message);
-        return true;
+        String handle = recipient.getFullName().replace(" ", "").toLowerCase();
+        return gateway.sendDirect(handle, message);
     }
 
-    public String getPlatformApi() { return platformApi; }
+    public SocialMediaGateway getGateway() { return gateway; }
 }

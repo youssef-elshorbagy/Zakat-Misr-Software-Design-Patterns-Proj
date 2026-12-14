@@ -1,9 +1,8 @@
 package observer;
 
-import donation.Donation;
-
+/** OBSERVER PATTERN (subject interface). */
 public interface Subject {
     void attach(Observer o);
     void detach(Observer o);
-    void notifyObservers(Donation d);
+    void notifyObservers(SystemEvent e);
 }

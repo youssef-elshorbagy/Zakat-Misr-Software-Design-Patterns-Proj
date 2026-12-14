@@ -2,6 +2,7 @@ package presentation;
 
 import event.Event;
 import event.EventRegistration;
+import lookup.EventType;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -27,9 +28,10 @@ public class EventView extends JPanel {
     private final JButton cancelRegBtn = Ui.button("Cancel selected registration");
     private final JButton openBtn = Ui.button("Open registration"), cancelEventBtn = Ui.button("Cancel event"),
             remindBtn = Ui.button("Send reminders"), checkInBtn = Ui.button("Check in selected attendee"),
-            createBtn = Ui.button("Create event");
+            createBtn = Ui.button("Create event"), undoBtn = Ui.button("Undo my last action"),
+            scheduleBtn = Ui.button("Schedule reminder (1 day before)");
     private final JTextField title = new JTextField(16), where = new JTextField(16), when = new JTextField(14);
-    private final JComboBox<String> evType = new JComboBox<>(new String[]{"Fundraiser", "Workshop", "Awareness", "Distribution"});
+    private final JComboBox<EventType> evType = new JComboBox<>(EventType.values());
     private final JSpinner capacity = new JSpinner(new SpinnerNumberModel(50, 1, 5000, 1));
 
     public EventView(boolean admin) {
@@ -45,7 +47,7 @@ public class EventView extends JPanel {
 
         JPanel evPanel = new JPanel(new BorderLayout());
         evPanel.add(Ui.scroll(eventsTable, 170), BorderLayout.CENTER);
-        evPanel.add(admin ? Ui.flow(openBtn, cancelEventBtn, remindBtn) : Ui.flow(registerBtn), BorderLayout.SOUTH);
+        evPanel.add(admin ? Ui.flow(openBtn, cancelEventBtn, remindBtn, scheduleBtn, undoBtn) : Ui.flow(registerBtn, undoBtn), BorderLayout.SOUTH);
 
         JPanel regPanel = new JPanel(new BorderLayout());
         regPanel.add(Ui.scroll(regTable, 150), BorderLayout.CENTER);
@@ -137,7 +139,7 @@ public class EventView extends JPanel {
     public Event getSelectedEvent() { int i = Ui.selected(eventsTable); return i < 0 || i >= shownEvents.size() ? null : shownEvents.get(i); }
     public EventRegistration getSelectedRegistration() { int i = Ui.selected(regTable); return i < 0 || i >= shownRegs.size() ? null : shownRegs.get(i); }
     public String getTitleInput() { return title.getText(); }
-    public String getTypeInput() { return (String) evType.getSelectedItem(); }
+    public EventType getTypeInput() { return (EventType) evType.getSelectedItem(); }
     public String getWhenInput() { return when.getText(); }
     public String getWhereInput() { return where.getText(); }
     public int getCapacityInput() { return (Integer) capacity.getValue(); }
@@ -152,4 +154,6 @@ public class EventView extends JPanel {
     public void onSendReminders(ActionListener l) { remindBtn.addActionListener(l); }
     public void onCheckIn(ActionListener l) { checkInBtn.addActionListener(l); }
     public void onCreate(ActionListener l) { createBtn.addActionListener(l); }
+    public void onUndo(ActionListener l) { undoBtn.addActionListener(l); }
+    public void onScheduleReminder(ActionListener l) { scheduleBtn.addActionListener(l); }
 }

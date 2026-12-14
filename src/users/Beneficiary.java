@@ -20,6 +20,15 @@ public class Beneficiary extends User {
         this.monthlyIncome = monthlyIncome;
     }
 
+    /** Copy with a different national id (used by BeneficiaryServiceProxy to mask data). Shares the needs. */
+    public Beneficiary(Beneficiary src, String nationalId) {
+        super(src);
+        this.nationalId = nationalId;
+        this.familySize = src.familySize;
+        this.monthlyIncome = src.monthlyIncome;
+        this.needs.addAll(src.needs);
+    }
+
     public void submitNeed(Need need) {
         needs.add(need);
         System.out.println("[BENEFICIARY " + fullName + "] submitted need #" + need.getNeedId()

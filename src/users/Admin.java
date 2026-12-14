@@ -11,6 +11,12 @@ public class Admin extends User {
         this.roleLevel = roleLevel;
     }
 
+    /** Copy constructor - promotes another user to admin (admin role change). */
+    public Admin(User src, int roleLevel) {
+        super(src);
+        this.roleLevel = roleLevel;
+    }
+
     public void verifySystemLookup(LookupItem item) {
         item.activate();
         System.out.println("[ADMIN " + fullName + "] verified & activated lookup item: " + item.getName());

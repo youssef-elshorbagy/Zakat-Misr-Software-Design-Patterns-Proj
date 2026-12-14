@@ -1,6 +1,10 @@
 package presentation;
 
 import beneficiary.BeneficiaryService;
+import beneficiary.BeneficiaryServiceProxy;
+import beneficiary.IBeneficiaryService;
+import communication.CommunicationService;
+import core.CharityFacade;
 import event.EventService;
 import lookup.LookupService;
 import observer.DonationService;
@@ -30,6 +34,9 @@ public class AppFrame extends JFrame {
     private final EventService eventService;
     private final BeneficiaryService beneficiaryService;
     private final LookupService lookupService;
+    private final CommunicationService commService;
+    private IBeneficiaryService beneficiaryProxy;   // PROXY for the logged-in user
+    private CharityFacade facade;                  // FACADE for the logged-in user
 
     private final CardLayout cards = new CardLayout();
     private final JPanel root = new JPanel(cards);
@@ -40,7 +47,8 @@ public class AppFrame extends JFrame {
     private User currentUser;
 
     public AppFrame(UserService userService, DonationService donationService, VolunteerService volunteerService,
-                    EventService eventService, BeneficiaryService beneficiaryService, LookupService lookupService) {
+                    EventService eventService, BeneficiaryService beneficiaryService, LookupService lookupService,
+                    CommunicationService commService) {
         super("Zakat Misr");
         this.userService = userService;
         this.donationService = donationService;
@@ -48,6 +56,7 @@ public class AppFrame extends JFrame {
         this.eventService = eventService;
         this.beneficiaryService = beneficiaryService;
         this.lookupService = lookupService;
+        this.commService = commService;
 
         new AuthController(userService, authView, this::showMain);
         root.add(authView, "auth");
@@ -72,6 +81,8 @@ public class AppFrame extends JFrame {
 
     private void showMain(User user) {
         currentUser = user;
+        beneficiaryProxy = new BeneficiaryServiceProxy(beneficiaryService, user);                  // PROXY
+        facade = new CharityFacade(donationService, beneficiaryProxy, volunteerService, commService); // FACADE
         mainPanel.removeAll();
         refreshers.clear();
         tabs = new JTabbedPane();
@@ -104,7 +115,7 @@ public class AppFrame extends JFrame {
 
         if (user instanceof Donor) {
             DonationView dv = new DonationView();
-            DonationController dc = new DonationController(donationService, dv);
+            DonationController dc = new DonationController(donationService, facade, dv);
             dc.start((Donor) user, lookupService);
             addTab("Donate", dv, null);
             addEventsTab(user, false);
@@ -113,7 +124,7 @@ public class AppFrame extends JFrame {
             addEventsTab(user, false);
         } else if (user instanceof Beneficiary) {
             BeneficiaryView bv = new BeneficiaryView(false);
-            BeneficiaryController bc = new BeneficiaryController(beneficiaryService, bv);
+            BeneficiaryController bc = new BeneficiaryController(beneficiaryProxy, facade, bv);
             bc.start(user, donationService);
             addTab("My aid", bv, bc::refresh);
             addEventsTab(user, false);
@@ -123,9 +134,12 @@ public class AppFrame extends JFrame {
             addEventsTab(user, true);
             addVolunteerTab(user, true);
             BeneficiaryView bv = new BeneficiaryView(true);
-            BeneficiaryController bc = new BeneficiaryController(beneficiaryService, bv);
+            BeneficiaryController bc = new BeneficiaryController(beneficiaryProxy, facade, bv);
             bc.start(user, donationService);
             addTab("Donations & aid", bv, bc::refresh);
+            AdminView av = new AdminView();
+            AdminController ac = new AdminController((Admin) user, av, userService, beneficiaryProxy, lookupService);
+            addTab("Administration", av, ac::refresh);
         }
         addTab("My profile", panelView.buildProfilePanel(), null);
 
@@ -156,7 +170,7 @@ public class AppFrame extends JFrame {
 
     private void addVolunteerTab(User user, boolean admin) {
         VolunteerView vv = new VolunteerView(admin);
-        VolunteerController vc = new VolunteerController(volunteerService, vv);
+        VolunteerController vc = new VolunteerController(volunteerService, facade, vv);
         vc.start(user, lookupService);
         addTab(admin ? "Volunteer tasks" : "Volunteering", vv, vc::refresh);
     }

@@ -62,7 +62,7 @@ public class UserService {
                 throw new IllegalArgumentException("Unknown role: " + r.role);
         }
         users.add(u);
-        db.executeQuery("INSERT INTO users (id, role, name, email) VALUES (" + id + ", '" + r.role + "', '"
+        db.executeUpdate("INSERT INTO users (id, role, name, email) VALUES (" + id + ", '" + r.role + "', '"
                 + u.getFullName() + "', '" + u.getEmail() + "')");
         return u;
     }
@@ -85,6 +85,14 @@ public class UserService {
 
     public List<User> getAll() { return new ArrayList<>(users); }
 
+    /** Diagram name for getAll(). */
+    public List<User> findAll() { return getAll(); }
+
+    public User findById(int userId) {
+        for (User u : users) if (u.getUserId() == userId) return u;
+        throw new IllegalArgumentException("User #" + userId + " not found");
+    }
+
     public int countAdmins() {
         int n = 0;
         for (User u : users) if (u instanceof Admin) n++;
@@ -94,8 +102,53 @@ public class UserService {
     // ---- Update ----
     public void update(User u) {
         if (!users.contains(u)) throw new IllegalArgumentException("User not found");
-        db.executeQuery("UPDATE users SET name='" + u.getFullName() + "', phone='" + u.getPhone()
+        db.executeUpdate("UPDATE users SET name='" + u.getFullName() + "', phone='" + u.getPhone()
                 + "' WHERE id=" + u.getUserId());
+    }
+
+    public void activate(int userId) {
+        findById(userId).activate();
+        db.executeUpdate("UPDATE users SET active=true WHERE id=" + userId);
+    }
+
+    public void deactivate(int userId) {
+        User u = findById(userId);
+        if (u instanceof Admin && u.isActive() && countActiveAdmins() <= 1)
+            throw new IllegalStateException("Cannot deactivate the last active admin");
+        u.deactivate();
+        db.executeUpdate("UPDATE users SET active=false WHERE id=" + userId);
+    }
+
+    /**
+     * Changes a user's role between Donor, Volunteer and Admin (same id, e-mail and password).
+     * Beneficiary is excluded: it needs national id / income data that other roles do not have.
+     * @return the new user object that replaces the old one
+     */
+    public User changeRole(int userId, String role) {
+        User old = findById(userId);
+        if (old.getRole().equals(role)) return old;
+        if ("Beneficiary".equals(role) || old instanceof Beneficiary)
+            throw new IllegalArgumentException("Beneficiary accounts cannot be converted - register a new account instead");
+        if (old instanceof Admin && countActiveAdmins() <= 1)
+            throw new IllegalStateException("Cannot change the role of the last admin");
+        User u;
+        switch (role) {
+            case "Donor": u = new Donor(old); break;
+            case "Volunteer": u = new Volunteer(old); break;
+            case "Admin": u = new Admin(old, 1); break;
+            default: throw new IllegalArgumentException("Unknown role: " + role);
+        }
+        if (old instanceof Volunteer) volunteerService.removeVolunteer((Volunteer) old);
+        if (u instanceof Volunteer) volunteerService.registerVolunteer((Volunteer) u);
+        users.set(users.indexOf(old), u);
+        db.executeUpdate("UPDATE users SET role='" + role + "' WHERE id=" + userId);
+        return u;
+    }
+
+    private int countActiveAdmins() {
+        int n = 0;
+        for (User u : users) if (u instanceof Admin && u.isActive()) n++;
+        return n;
     }
 
     // ---- Delete ----
@@ -103,7 +156,7 @@ public class UserService {
         if (!users.remove(u)) throw new IllegalArgumentException("User not found");
         if (u instanceof Volunteer) volunteerService.removeVolunteer((Volunteer) u);
         if (u instanceof Beneficiary) beneficiaryService.removeBeneficiary((Beneficiary) u);
-        db.executeQuery("DELETE FROM users WHERE id=" + u.getUserId());
+        db.executeUpdate("DELETE FROM users WHERE id=" + u.getUserId());
     }
 
     public static void validatePhone(String phone) {

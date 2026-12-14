@@ -1,5 +1,7 @@
 package donation;
 
+import lookup.DonationCategory;
+import lookup.PaymentMethod;
 import users.Donor;
 import java.util.Date;
 
@@ -14,6 +16,8 @@ public abstract class Donation {
     protected Donor donor;
     protected double amount;
     protected Date date;
+    protected DonationCategory category;
+    protected PaymentMethod paymentMethod;
 
     protected Donation(Donor donor, double amount) {
         this(donor, amount, counter++, new Date());
@@ -34,4 +38,8 @@ public abstract class Donation {
     public int getDonationId() { return donationId; }
     public Donor getDonor() { return donor; }
     public Date getDate() { return date; }
+    public DonationCategory getCategory() { return category; }
+    public void setCategory(DonationCategory category) { this.category = category; }
+    public PaymentMethod getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(PaymentMethod paymentMethod) { this.paymentMethod = paymentMethod; }
 }

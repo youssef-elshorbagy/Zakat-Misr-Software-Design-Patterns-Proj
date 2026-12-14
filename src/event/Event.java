@@ -1,5 +1,7 @@
 package event;
 
+import lookup.EventType;
+
 import java.util.Date;
 
 /** MVC Model */
@@ -7,14 +9,14 @@ public class Event {
 
     private int eventId;
     private String title;
-    private String eventType;
+    private EventType eventType;
     private Date eventDate;
     private String location;
     private int capacity;
     private String status;         // DRAFT / OPEN / CANCELLED
     private int registeredCount;   // implementation detail used by isFull()
 
-    public Event(int eventId, String title, String eventType, Date eventDate, String location, int capacity) {
+    public Event(int eventId, String title, EventType eventType, Date eventDate, String location, int capacity) {
         this.eventId = eventId;
         this.title = title;
         this.eventType = eventType;
@@ -42,7 +44,7 @@ public class Event {
 
     public int getEventId() { return eventId; }
     public String getTitle() { return title; }
-    public String getEventType() { return eventType; }
+    public EventType getEventType() { return eventType; }
     public Date getEventDate() { return eventDate; }
     public String getLocation() { return location; }
     public int getCapacity() { return capacity; }

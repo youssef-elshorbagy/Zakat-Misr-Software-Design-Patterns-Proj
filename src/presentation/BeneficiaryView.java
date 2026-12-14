@@ -3,6 +3,7 @@ package presentation;
 import beneficiary.AidDistribution;
 import beneficiary.Need;
 import donation.Donation;
+import lookup.NeedCategory;
 import users.Beneficiary;
 
 import javax.swing.*;
@@ -28,12 +29,14 @@ public class BeneficiaryView extends JPanel {
     private final JLabel eligibility = new JLabel(" ");
     private List<Need> shownNeeds = new ArrayList<>();
     private List<Donation> shownDonations = new ArrayList<>();
+    private List<AidDistribution> shownAid = new ArrayList<>();
 
-    private final JComboBox<String> category = new JComboBox<>(new String[]{"Food", "Medical", "Education", "Housing", "Clothing", "Other"});
+    private final JComboBox<NeedCategory> category = new JComboBox<>(NeedCategory.values());
     private final JComboBox<String> urgency = new JComboBox<>(new String[]{"LOW", "MEDIUM", "HIGH"});
     private final JTextField amount = new JTextField(10);
     private final JButton submitBtn = Ui.button("Submit need"), impactBtn = Ui.button("Impact report"),
-            distributeBtn = Ui.button("Distribute selected donation to selected need");
+            distributeBtn = Ui.button("Distribute selected donation to selected need"),
+            confirmBtn = Ui.button("Confirm receipt of selected aid");
 
     public BeneficiaryView(boolean admin) {
         super(new BorderLayout(10, 10));
@@ -74,6 +77,7 @@ public class BeneficiaryView extends JPanel {
             needs.add(Ui.scroll(needsTable, 140), BorderLayout.CENTER);
             JPanel aid = new JPanel(new BorderLayout());
             aid.add(Ui.scroll(aidTable, 120), BorderLayout.CENTER);
+            aid.add(Ui.flow(confirmBtn), BorderLayout.SOUTH);
             JPanel rep = new JPanel(new BorderLayout());
             rep.add(new JScrollPane(report), BorderLayout.CENTER);
             rep.add(Ui.flow(impactBtn), BorderLayout.SOUTH);
@@ -112,9 +116,10 @@ public class BeneficiaryView extends JPanel {
     }
 
     public void displayDistributions(List<AidDistribution> list) {
+        shownAid = new ArrayList<>(list);
         aidModel.setRowCount(0);
         for (AidDistribution a : list) {
-            aidModel.addRow(new Object[]{a.getDistributionId(), a.getNeed() == null ? "" : "#" + a.getNeed().getNeedId() + " " + a.getResourceType(),
+            aidModel.addRow(new Object[]{a.getDistributionId(), a.getNeed() == null ? "" : "#" + a.getNeed().getNeedId() + " " + a.getNeed().getCategory() + " (" + a.getResourceType() + ")",
                     Ui.money(a.getAmount()), a.getDonation() == null ? "" : "#" + a.getDonation().getDonationId(),
                     Ui.fmt(a.getDistributionDate()), a.getStatus()});
         }
@@ -124,9 +129,13 @@ public class BeneficiaryView extends JPanel {
         shownDonations = new ArrayList<>(donations);
         donationsModel.setRowCount(0);
         for (Donation d : donations) {
-            donationsModel.addRow(new Object[]{d.getDonationId(), d.getDonor().getFullName(), Ui.money(d.getAmount()),
+            donationsModel.addRow(new Object[]{d.getDonationId(), donorName(d), Ui.money(d.getAmount()),
                     Ui.money(available.get(d))});
         }
+    }
+
+    private static String donorName(Donation d) {
+        return d.getDescription().contains("[Anonymous]") ? "Anonymous" : d.getDonor().getFullName();
     }
 
     public void showStatusMessage(String msg) { Ui.setStatus(status, msg, false); }
@@ -135,7 +144,8 @@ public class BeneficiaryView extends JPanel {
     // ---- getters ----
     public Need getSelectedNeed() { int i = Ui.selected(needsTable); return i < 0 || i >= shownNeeds.size() ? null : shownNeeds.get(i); }
     public Donation getSelectedDonation() { int i = Ui.selected(donationsTable); return i < 0 || i >= shownDonations.size() ? null : shownDonations.get(i); }
-    public String getCategoryInput() { return (String) category.getSelectedItem(); }
+    public AidDistribution getSelectedAid() { int i = Ui.selected(aidTable); return i < 0 || i >= shownAid.size() ? null : shownAid.get(i); }
+    public NeedCategory getCategoryInput() { return (NeedCategory) category.getSelectedItem(); }
     public String getUrgencyInput() { return (String) urgency.getSelectedItem(); }
     public String getAmountInput() { return amount.getText(); }
     public void clearForm() { amount.setText(""); }
@@ -144,4 +154,5 @@ public class BeneficiaryView extends JPanel {
     public void onSubmitNeed(ActionListener l) { submitBtn.addActionListener(l); }
     public void onImpact(ActionListener l) { impactBtn.addActionListener(l); }
     public void onDistribute(ActionListener l) { distributeBtn.addActionListener(l); }
+    public void onConfirmReceipt(ActionListener l) { confirmBtn.addActionListener(l); }
 }
