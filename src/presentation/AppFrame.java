@@ -163,7 +163,7 @@ public class AppFrame extends JFrame {
 
     private void addEventsTab(User user, boolean admin) {
         EventView ev = new EventView(admin);
-        EventController ec = new EventController(eventService, ev);
+        EventController ec = new EventController(eventService, ev, commService);
         ec.start(user);
         addTab(admin ? "Events (manage)" : "Events", ev, ec::refresh);
     }
@@ -171,7 +171,7 @@ public class AppFrame extends JFrame {
     private void addVolunteerTab(User user, boolean admin) {
         VolunteerView vv = new VolunteerView(admin);
         VolunteerController vc = new VolunteerController(volunteerService, facade, vv);
-        vc.start(user, lookupService);
+        vc.start(user, lookupService, eventService::getEvents);
         addTab(admin ? "Volunteer tasks" : "Volunteering", vv, vc::refresh);
     }
 }

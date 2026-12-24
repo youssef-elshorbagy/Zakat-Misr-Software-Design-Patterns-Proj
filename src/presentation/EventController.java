@@ -1,5 +1,6 @@
 package presentation;
 
+import communication.CommunicationService;
 import event.CheckInCommand;
 import event.Command;
 import event.Event;
@@ -12,19 +13,21 @@ import users.Admin;
 import users.User;
 
 /**
- * MVC Controller - event use cases (browse, register, cancel; admin: create, open, cancel, check-in, remind).
+ * MVC Controller - event use cases (browse, register, cancel; admin: create, open, cancel, check-in, remind, share).
  * Register / check-in / reminders are COMMANDs run through the EventCommandInvoker, so they can be undone or scheduled.
  */
 public class EventController {
 
     private EventService service;
     private EventView view;
+    private CommunicationService commService;
     private EventCommandInvoker invoker = new EventCommandInvoker();
     private User currentUser;
 
-    public EventController(EventService service, EventView view) {
+    public EventController(EventService service, EventView view, CommunicationService commService) {
         this.service = service;
         this.view = view;
+        this.commService = commService;
     }
 
     public void start(User user) {
@@ -38,6 +41,7 @@ public class EventController {
         view.onCheckIn(e -> run(() -> checkIn(view.getSelectedRegistration())));
         view.onUndo(e -> run(this::undoLast));
         view.onScheduleReminder(e -> run(this::scheduleReminder));
+        view.onShareEvent(e -> run(() -> shareEvent(view.getSelectedEvent())));
         view.onEventSelected(this::refreshRegistrations);
         refresh();
     }
@@ -133,6 +137,17 @@ public class EventController {
         requireEvent(e);
         invoker.run(new SendReminderCommand(service, e.getEventId()));               // COMMAND
         view.showStatusMessage("Reminders sent to " + service.getRegistrationsFor(e).stream().filter(r -> !r.isCancelled()).count() + " attendee(s)");
+    }
+
+    /** Announces an open event to the public on the charity's social media page. */
+    public void shareEvent(Event e) {
+        if (!isAdmin()) throw new IllegalStateException("Only an admin can share events");
+        requireEvent(e);
+        if (!e.isRegistrationOpen()) throw new IllegalStateException("Open registration before sharing the event");
+        String post = "Join us: " + e.getTitle() + " (" + e.getEventType() + ") - " + Ui.fmt(e.getEventDate())
+                + " at " + e.getLocation() + ". Register in Zakat Misr.";
+        if (!commService.postToSocialMedia(post)) throw new IllegalStateException("The post could not be published");
+        view.showStatusMessage("Shared on social media: " + e.getTitle());
     }
 
     public void checkIn(EventRegistration reg) {

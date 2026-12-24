@@ -29,7 +29,8 @@ public class EventView extends JPanel {
     private final JButton openBtn = Ui.button("Open registration"), cancelEventBtn = Ui.button("Cancel event"),
             remindBtn = Ui.button("Send reminders"), checkInBtn = Ui.button("Check in selected attendee"),
             createBtn = Ui.button("Create event"), undoBtn = Ui.button("Undo my last action"),
-            scheduleBtn = Ui.button("Schedule reminder (1 day before)");
+            scheduleBtn = Ui.button("Schedule reminder (1 day before)"),
+            shareBtn = Ui.button("Share event");
     private final JTextField title = new JTextField(16), where = new JTextField(16), when = new JTextField(14);
     private final JComboBox<EventType> evType = new JComboBox<>(EventType.values());
     private final JSpinner capacity = new JSpinner(new SpinnerNumberModel(50, 1, 5000, 1));
@@ -47,7 +48,10 @@ public class EventView extends JPanel {
 
         JPanel evPanel = new JPanel(new BorderLayout());
         evPanel.add(Ui.scroll(eventsTable, 170), BorderLayout.CENTER);
-        evPanel.add(admin ? Ui.flow(openBtn, cancelEventBtn, remindBtn, scheduleBtn, undoBtn) : Ui.flow(registerBtn, undoBtn), BorderLayout.SOUTH);
+        JPanel adminButtons = new JPanel(new GridLayout(2, 1));
+        adminButtons.add(Ui.flow(openBtn, cancelEventBtn, shareBtn, undoBtn));
+        adminButtons.add(Ui.flow(remindBtn, scheduleBtn));
+        evPanel.add(admin ? adminButtons : Ui.flow(registerBtn, undoBtn), BorderLayout.SOUTH);
 
         JPanel regPanel = new JPanel(new BorderLayout());
         regPanel.add(Ui.scroll(regTable, 150), BorderLayout.CENTER);
@@ -155,5 +159,6 @@ public class EventView extends JPanel {
     public void onCheckIn(ActionListener l) { checkInBtn.addActionListener(l); }
     public void onCreate(ActionListener l) { createBtn.addActionListener(l); }
     public void onUndo(ActionListener l) { undoBtn.addActionListener(l); }
+    public void onShareEvent(ActionListener l) { shareBtn.addActionListener(l); }
     public void onScheduleReminder(ActionListener l) { scheduleBtn.addActionListener(l); }
 }

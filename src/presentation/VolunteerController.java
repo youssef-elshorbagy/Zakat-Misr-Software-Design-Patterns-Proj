@@ -1,6 +1,7 @@
 package presentation;
 
 import core.CharityFacade;
+import event.Event;
 import lookup.LookupService;
 import lookup.Skill;
 import users.Admin;
@@ -10,7 +11,9 @@ import volunteer.VolunteerAssignment;
 import volunteer.VolunteerService;
 import volunteer.VolunteerTask;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * MVC Controller - volunteer use cases (volunteer: apply / hours / certificate; admin: create tasks, match, auto-staff).
@@ -22,6 +25,7 @@ public class VolunteerController {
     private CharityFacade facade;
     private VolunteerView view;
     private LookupService lookupService;
+    private Supplier<List<Event>> events;   // events a task can be created for
     private User currentUser;
 
     public VolunteerController(VolunteerService service, CharityFacade facade, VolunteerView view) {
@@ -30,9 +34,10 @@ public class VolunteerController {
         this.view = view;
     }
 
-    public void start(User user, LookupService lookupService) {
+    public void start(User user, LookupService lookupService, Supplier<List<Event>> events) {
         this.currentUser = user;
         this.lookupService = lookupService;
+        this.events = events;
         view.onAddSkill(e -> run(this::addSkill));
         view.onAddAvailability(e -> run(this::addAvailability));
         view.onApply(e -> run(() -> applyForTask(volunteer(), requireTask())));
@@ -77,6 +82,9 @@ public class VolunteerController {
         view.setSkillChoices(lookupService.getActiveSkills());
         view.displayAvailableTasks(service.getTasks());
         if (isAdmin()) {
+            List<Event> choices = new ArrayList<>();
+            for (Event e : events.get()) if (!"CANCELLED".equals(e.getStatus())) choices.add(e);
+            view.setEventChoices(choices);
             view.displayAssignments(service.getAssignments());
         } else {
             view.displayAssignments(service.getAssignmentsFor(volunteer()));
@@ -125,9 +133,11 @@ public class VolunteerController {
         if (!isAdmin()) throw new IllegalStateException("Only an admin can create tasks");
         VolunteerTask t = service.createTask(view.getTaskTitleInput(), view.getSelectedSkills(),
                 Ui.parseDate(view.getTaskDateInput()), view.getSlotsInput());
+        t.setEvent(view.getSelectedEventInput());                                   // null = not for an event
         view.clearCreateForm();
         refresh();
-        view.showStatusMessage("Task created: " + t.getTitle());
+        view.showStatusMessage("Task created: " + t.getTitle()
+                + (t.getEvent() == null ? "" : " (for " + t.getEvent().getTitle() + ")"));
     }
 
     public void applyForTask(Volunteer v, VolunteerTask t) {

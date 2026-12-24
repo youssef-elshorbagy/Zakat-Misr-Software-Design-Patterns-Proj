@@ -1,5 +1,6 @@
 package presentation;
 
+import event.Event;
 import iterator.Iterator;
 import lookup.Skill;
 import users.Volunteer;
@@ -18,7 +19,7 @@ import java.util.stream.Collectors;
 public class VolunteerView extends JPanel {
 
     private final boolean admin;
-    private final DefaultTableModel tasksModel = Ui.model("ID", "Task", "Required skills", "Date", "Slots", "Status");
+    private final DefaultTableModel tasksModel = Ui.model("ID", "Task", "Event", "Required skills", "Date", "Slots", "Status");
     private final JTable tasksTable = Ui.table(tasksModel);
     private final DefaultTableModel asgModel;
     private final JTable asgTable;
@@ -40,6 +41,7 @@ public class VolunteerView extends JPanel {
 
     // admin mode
     private final JTextField taskTitle = new JTextField(16), taskDate = new JTextField(14);
+    private final JComboBox<Event> eventChoice = new JComboBox<>();   // first item is null = no event
     private final JSpinner slots = new JSpinner(new SpinnerNumberModel(3, 1, 500, 1));
     private final DefaultListModel<Skill> skillListModel = new DefaultListModel<>();
     private final JList<Skill> skillList = new JList<>(skillListModel);
@@ -53,7 +55,7 @@ public class VolunteerView extends JPanel {
         asgModel = admin ? Ui.model("ID", "Volunteer", "Task", "Status", "Hours")
                          : Ui.model("ID", "Task", "Status", "Hours");
         asgTable = Ui.table(asgModel);
-        Ui.widths(tasksTable, 40, 200, 150, 130, 60, 70);
+        Ui.widths(tasksTable, 40, 180, 150, 120, 120, 50, 70);
         if (admin) Ui.widths(asgTable, 40, 130, 200, 90, 60); else Ui.widths(asgTable, 40, 260, 90, 60);
         skillList.setVisibleRowCount(4);
         skillChoice.setRenderer(new DefaultListCellRenderer() {
@@ -67,16 +69,23 @@ public class VolunteerView extends JPanel {
             }
         });
 
+        eventChoice.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
+                return super.getListCellRendererComponent(l, v instanceof Event ? ((Event) v).getTitle() : "(no event)", i, s, f);
+            }
+        });
+
         JPanel north = new JPanel(new BorderLayout());
         if (admin) {
             Ui.Form f = new Ui.Form();
             f.add("Task title", taskTitle);
             f.add("Date (" + Ui.DATE_HINT + ")", taskDate);
             f.add("Slots", slots);
+            f.add("For event", eventChoice);
             f.add("Required skills", new JScrollPane(skillList));
             north.add(f, BorderLayout.CENTER);
             north.add(Ui.flow(createTaskBtn), BorderLayout.SOUTH);
-            north.setPreferredSize(new Dimension(500, 215));
+            north.setPreferredSize(new Dimension(500, 245));
             add(Ui.section("Create volunteer task", north), BorderLayout.WEST);
         } else {
             JPanel p = new JPanel(new GridLayout(4, 1));
@@ -112,7 +121,7 @@ public class VolunteerView extends JPanel {
         for (VolunteerTask t : tasks) {
             String skills = t.getRequiredSkills().isEmpty() ? "-"
                     : t.getRequiredSkills().stream().map(Skill::getName).collect(Collectors.joining(", "));
-            tasksModel.addRow(new Object[]{t.getTaskId(), t.getTitle(), skills, Ui.fmt(t.getTaskDate()),
+            tasksModel.addRow(new Object[]{t.getTaskId(), t.getTitle(), t.getEvent() == null ? "-" : t.getEvent().getTitle(), skills, Ui.fmt(t.getTaskDate()),
                     t.getFilledSlots() + "/" + t.getMaxSlots(), t.getStatus()});
         }
     }
@@ -165,10 +174,18 @@ public class VolunteerView extends JPanel {
         for (Skill s : skills) skillListModel.addElement(s);
     }
 
+    public void setEventChoices(List<Event> events) {
+        Event keep = getSelectedEventInput();
+        eventChoice.removeAllItems();
+        eventChoice.addItem(null);
+        for (Event e : events) eventChoice.addItem(e);
+        eventChoice.setSelectedItem(events.contains(keep) ? keep : null);
+    }
+
     public void showStatusMessage(String msg) { Ui.setStatus(status, msg, false); }
     public void showError(String msg) { Ui.setStatus(status, msg, true); }
     public boolean confirm(String msg) { return Ui.confirm(this, msg); }
-    public void clearCreateForm() { taskTitle.setText(""); taskDate.setText(""); skillList.clearSelection(); }
+    public void clearCreateForm() { taskTitle.setText(""); taskDate.setText(""); eventChoice.setSelectedItem(null); skillList.clearSelection(); }
 
     // ---- getters ----
     public VolunteerTask getSelectedTask() { int i = Ui.selected(tasksTable); return i < 0 || i >= shownTasks.size() ? null : shownTasks.get(i); }
@@ -182,6 +199,7 @@ public class VolunteerView extends JPanel {
     public String getTaskTitleInput() { return taskTitle.getText(); }
     public String getTaskDateInput() { return taskDate.getText(); }
     public int getSlotsInput() { return (Integer) slots.getValue(); }
+    public Event getSelectedEventInput() { return (Event) eventChoice.getSelectedItem(); }
     public List<Skill> getSelectedSkills() { return new ArrayList<>(skillList.getSelectedValuesList()); }
 
     // ---- listeners ----
