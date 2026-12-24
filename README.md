@@ -1,4 +1,4 @@
-# Zakat Misr - Phase 1 (Java, Swing UI)
+# Zakat Misr - Phase 2 (Java, Swing UI)
 
 1.Right-click `Main.java` > Run 'Main.main()'  -> the GUI opens.
 
@@ -30,7 +30,7 @@ New donors / volunteers / beneficiaries can register from the login screen.
 |---|---|---|---|
 | Singleton | `DatabaseManager` | `src/core/DatabaseManager.java` | - |
 | Factory | `DonationFactory`, `Donation` + `ZakatDonation` / `SadaqahDonation` / `InKindDonation` | `src/donation/` | CR1 (`nisabVerified`) |
-| Decorator | `DonationDecorator`, `RecurringDonor`, `AnonymousDonor` | `src/donation/` | CR2, CR3 |
+| Decorator | `DonationDecorator`, `RecurringDonation`, `AnonymousDonation` | `src/donation/` | CR2, CR3 |
 | Observer | `Subject`, `Observer`, `SystemEvent`, `DonationService`, `EventService`, `NotificationObserver`, `AuditLogObserver` | `src/observer/`, `src/event/EventService.java` | CR5 (notifications) |
 | Strategy | `CommunicationService`, `CommunicationStrategy`, `EmailStrategy`, `SMSStrategy`, `SocialMediaStrategy` | `src/communication/` | CR5 |
 | Adapter (payments) | `PaymentProcessor`, `OnlineGatewayAdapter`, `ChequeAdapter`, `InKindAdapter` -> simulated `PaymobGateway`, `BankChequeSystem`, `WarehouseSystem` | `src/payment/`, `src/external/` | - |
