@@ -34,6 +34,8 @@ public abstract class Donation {
     public abstract double getAmount();
 
     public abstract String getDescription();
+    
+        public String getDonorName() { return donor.getFullName(); }
 
     public int getDonationId() { return donationId; }
     public Donor getDonor() { return donor; }

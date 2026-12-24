@@ -1,10 +1,10 @@
 package donation;
 
-public class RecurringDonor extends DonationDecorator {
+public class RecurringDonation extends DonationDecorator {
 
     private int frequencyMonths;
 
-    public RecurringDonor(Donation d, int frequencyMonths) {
+    public RecurringDonation(Donation d, int frequencyMonths) {
         super(d);
         this.frequencyMonths = frequencyMonths;
     }

@@ -1,8 +1,8 @@
 package donation;
 
-public class AnonymousDonor extends DonationDecorator {
+public class AnonymousDonation extends DonationDecorator {
 
-    public AnonymousDonor(Donation d) {
+    public AnonymousDonation(Donation d) {
         super(d);
     }
 
@@ -11,5 +11,10 @@ public class AnonymousDonor extends DonationDecorator {
         String original = wrappedDonation.getDescription();
         String name = wrappedDonation.getDonor().getFullName();
         return original.replace(name, "Anonymous") + " [Anonymous]";
+    }
+
+    @Override
+    public String getDonorName() {
+        return "Anonymous";
     }
 }

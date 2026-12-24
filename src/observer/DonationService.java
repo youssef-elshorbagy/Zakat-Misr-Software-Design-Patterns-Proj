@@ -1,11 +1,11 @@
 package observer;
 
 import core.DatabaseManager;
-import donation.AnonymousDonor;
+import donation.AnonymousDonation;
 import donation.Donation;
 import donation.DonationFactory;
 import donation.InKindDonation;
-import donation.RecurringDonor;
+import donation.RecurringDonation;
 import donation.SadaqahDonation;
 import external.BankChequeSystem;
 import external.PaymobGateway;
@@ -72,8 +72,8 @@ public class DonationService implements Subject {
     /**
      * @param detail          sadaqah campaign name / in-kind item name (optional)
      * @param quantity        in-kind quantity
-     * @param anonymous       wrap with AnonymousDonor (DECORATOR)
-     * @param recurringMonths &gt; 0 wraps with RecurringDonor (DECORATOR)
+     * @param anonymous       wrap with AnonymousDonation (DECORATOR)
+     * @param recurringMonths &gt; 0 wraps with RecurringDonation (DECORATOR)
      * @param category        donation category (decides tax-receipt eligibility, CR4) - optional
      * @param method          payment method; null = IN_KIND for in-kind donations, ONLINE otherwise
      */
@@ -109,8 +109,8 @@ public class DonationService implements Subject {
             throw new IllegalStateException("Payment failed (" + method + ") - donation not recorded");
         }
 
-        if (anonymous) donation = new AnonymousDonor(donation);                      // DECORATOR
-        if (recurringMonths > 0) donation = new RecurringDonor(donation, recurringMonths); // DECORATOR
+        if (anonymous) donation = new AnonymousDonation(donation);                      // DECORATOR
+        if (recurringMonths > 0) donation = new RecurringDonation(donation, recurringMonths); // DECORATOR
 
         db.executeUpdate("INSERT INTO donations (id, donor_id, type, amount, method) VALUES ("
                 + donation.getDonationId() + ", " + donor.getUserId() + ", '" + type + "', " + amount
