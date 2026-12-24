@@ -129,13 +129,9 @@ public class BeneficiaryView extends JPanel {
         shownDonations = new ArrayList<>(donations);
         donationsModel.setRowCount(0);
         for (Donation d : donations) {
-            donationsModel.addRow(new Object[]{d.getDonationId(), donorName(d), Ui.money(d.getAmount()),
+            donationsModel.addRow(new Object[]{d.getDonationId(), d.getDonorName(), Ui.money(d.getAmount()),
                     Ui.money(available.get(d))});
         }
-    }
-
-    private static String donorName(Donation d) {
-        return d.getDescription().contains("[Anonymous]") ? "Anonymous" : d.getDonor().getFullName();
     }
 
     public void showStatusMessage(String msg) { Ui.setStatus(status, msg, false); }

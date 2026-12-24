@@ -48,6 +48,24 @@ public class BeneficiaryServiceProxy implements IBeneficiaryService {
     }
 
     @Override
+    public void approveAid(AidDistribution a) {
+        check("approveAid", null);
+        realService.approveAid(a);
+    }
+
+    @Override
+    public void rejectAid(AidDistribution a) {
+        check("rejectAid", null);
+        realService.rejectAid(a);
+    }
+
+    @Override
+    public void deliverAid(AidDistribution a) {
+        check("deliverAid", null);
+        realService.deliverAid(a);
+    }
+
+    @Override
     public int nextNeedId() {
         check("registerNeed", null);
         return realService.nextNeedId();

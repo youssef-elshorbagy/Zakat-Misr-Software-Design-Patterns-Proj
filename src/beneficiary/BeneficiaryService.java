@@ -89,6 +89,11 @@ public class BeneficiaryService implements IBeneficiaryService {
         return new ImpactReport(b, getDistributionsFor(b)).generate();             // TEMPLATE METHOD
     }
 
+    // ---- aid decisions (STATE decides if the move is allowed) ----
+    @Override public void approveAid(AidDistribution a) { a.approve(); }
+    @Override public void rejectAid(AidDistribution a) { a.cancel(); }
+    @Override public void deliverAid(AidDistribution a) { a.deliver(); }
+
     // ---- lists used by the UI ----
     public List<Beneficiary> getBeneficiaries() { return new ArrayList<>(beneficiaries); }
     @Override public List<Need> getAllNeeds() { return new ArrayList<>(needOwners.keySet()); }

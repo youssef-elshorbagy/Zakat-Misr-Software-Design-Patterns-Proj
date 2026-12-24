@@ -107,22 +107,22 @@ public class AdminController {
         view.showStatusMessage(u.getFullName() + " is now a " + u.getRole());
     }
 
-    // ---- aid (STATE) ----
+    // ---- aid (PROXY checks the role, then STATE checks the move) ----
     public void approveAid(AidDistribution a) {
-        a.approve();
+        beneficiaryService.approveAid(a);
         view.showPendingAid(beneficiaryService.getDistributions());
         view.showStatusMessage("Aid #" + a.getDistributionId() + " approved");
     }
 
     public void rejectAid(AidDistribution a) {
         if (!view.confirm("Reject aid #" + a.getDistributionId() + "? Its money goes back to the donation.")) return;
-        a.cancel();
+        beneficiaryService.rejectAid(a);
         view.showPendingAid(beneficiaryService.getDistributions());
         view.showStatusMessage("Aid #" + a.getDistributionId() + " rejected - funds released");
     }
 
     public void deliverAid(AidDistribution a) {
-        a.deliver();
+        beneficiaryService.deliverAid(a);
         view.showPendingAid(beneficiaryService.getDistributions());
         view.showStatusMessage("Aid #" + a.getDistributionId() + " delivered - waiting for the beneficiary to confirm");
     }
