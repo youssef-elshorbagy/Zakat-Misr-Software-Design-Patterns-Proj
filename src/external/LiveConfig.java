@@ -9,7 +9,7 @@ import java.util.Properties;
 import java.util.Set;
 
 /**
- * Settings for sending REAL emails (Gmail) and SMS, read from live.properties in the project folder.
+ * Settings for sending REAL emails (Gmail), SMS and Facebook Page posts, read from live.properties in the project folder.
  * Without them everything stays simulated. The file holds passwords, so it must never be committed.
  */
 public final class LiveConfig {
@@ -33,7 +33,8 @@ public final class LiveConfig {
                 System.out.println("[LIVE] cannot read live.properties: " + e.getMessage());
             }
         }
-        System.out.println("[LIVE] email: " + (emailOn() ? "REAL" : "simulated") + ", SMS: " + (smsOn() ? "REAL" : "simulated"));
+        System.out.println("[LIVE] email: " + (emailOn() ? "REAL" : "simulated") + ", SMS: " + (smsOn() ? "REAL" : "simulated")
+                + ", Facebook posts: " + (facebookOn() ? "REAL" : "simulated"));
     }
 
     public static String get(String key, String fallback) {
@@ -43,6 +44,7 @@ public final class LiveConfig {
 
     public static boolean emailOn() { return has("email.user") && has("email.appPassword"); }
     public static boolean smsOn() { return has("sms.token"); }
+    public static boolean facebookOn() { return has("facebook.pageId") && has("facebook.pageToken"); }
 
     /** @param contact an email address or a phone number */
     public static boolean isDemo(String contact) { return contact == null || DEMO_CONTACTS.contains(contact.trim().toLowerCase()); }

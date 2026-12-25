@@ -44,6 +44,7 @@ New donors / volunteers / beneficiaries can register from the login screen.
 | MVC | `*Controller`, `*View`, `AppFrame` | `src/presentation/` | CR8 (lookup tables managed by admins via `LookupService`) |
 
 `src/external/` holds **simulated third-party systems** (not our code); the adapters translate their interfaces.
+Facebook Page posts become real when `facebook.pageId` and `facebook.pageToken` are set in `live.properties` (never commit it).
 
 Aid distribution life cycle (State): `PENDING -> APPROVED -> DELIVERED -> CONFIRMED`; only `PENDING` / `APPROVED`
 can be `CANCELLED` (the money goes back to the donation). Any other transition is rejected.
