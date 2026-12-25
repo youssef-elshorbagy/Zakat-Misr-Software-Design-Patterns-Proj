@@ -25,9 +25,11 @@ public abstract class DonationDecorator extends Donation {
     public String getDescription() {
         return wrappedDonation.getDescription();
     }
-    
+
     @Override
     public String getDonorName() {
         return wrappedDonation.getDonorName();
     }
+
+    public Donation getWrappedDonation() { return wrappedDonation; }
 }

@@ -121,6 +121,12 @@ public class DonationService implements Subject {
         return donation;
     }
 
+    /** Puts back a donation loaded from the database (DataStore): no payment and no thank-you message. */
+    public void restore(Donation d) {
+        d.getDonor().addDonation(d);
+        allDonations.add(d);
+    }
+
     /** The adapter that handled the most recent payment. */
     public PaymentProcessor getPaymentProcessor() { return paymentProcessor; }
 

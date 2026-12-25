@@ -47,6 +47,7 @@ public class AidDistribution {
     public double getAmount() { return amount; }
     public ResourceType getResourceType() { return resourceType; }
     public Date getDistributionDate() { return distributionDate; }
+    public void setDistributionDate(Date distributionDate) { this.distributionDate = distributionDate; }   // used by DataStore
     public DistributionState getState() { return state; }
     public String getStatus() { return state.getName(); }
     public boolean isCancelled() { return state instanceof CancelledState; }

@@ -94,6 +94,19 @@ public class BeneficiaryService implements IBeneficiaryService {
     @Override public void rejectAid(AidDistribution a) { a.cancel(); }
     @Override public void deliverAid(AidDistribution a) { a.deliver(); }
 
+    /** Put back needs and aid loaded from the database (DataStore). */
+    public void restoreNeed(Beneficiary owner, Need n) {
+        needCounter = Math.max(needCounter, n.getNeedId() + 1);
+        if (owner == null) return;                        // its beneficiary was deleted, only the aid history needs it
+        owner.getNeeds().add(n);
+        needOwners.put(n, owner);
+    }
+
+    public void restoreAid(AidDistribution a) {
+        distributions.add(a);
+        distributionCounter = Math.max(distributionCounter, a.getDistributionId() + 1);
+    }
+
     // ---- lists used by the UI ----
     public List<Beneficiary> getBeneficiaries() { return new ArrayList<>(beneficiaries); }
     @Override public List<Need> getAllNeeds() { return new ArrayList<>(needOwners.keySet()); }

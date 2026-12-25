@@ -2,6 +2,7 @@ package observer;
 
 import core.DatabaseManager;
 
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,9 +14,8 @@ public class AuditLogObserver implements Observer {
 
     @Override
     public void update(SystemEvent e) {
-        String msg = e.getMessage().replace("'", "''");
-        db.executeUpdate("INSERT INTO audit_log (type, message, ts) VALUES ('" + e.getEventType() + "', '"
-                + msg + "', " + e.getTimestamp().getTime() + ")");
+        db.executeUpdate("INSERT INTO audit_log (type, message, date) VALUES (?, ?, ?)", e.getEventType(), e.getMessage(),
+                new Timestamp(e.getTimestamp().getTime()).toString());
         entries.add(e.getEventType());
     }
 

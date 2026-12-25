@@ -25,6 +25,9 @@ public class LookupService {
         return new ArrayList<>(items);
     }
 
+    /** The same list without a database query (used by DataStore when saving). */
+    public List<LookupItem> getItems() { return new ArrayList<>(items); }
+
     public void update(LookupItem item) {
         int index = items.indexOf(item);
         if (index < 0) {

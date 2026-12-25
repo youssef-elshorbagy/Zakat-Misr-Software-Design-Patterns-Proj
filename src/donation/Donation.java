@@ -34,8 +34,14 @@ public abstract class Donation {
     public abstract double getAmount();
 
     public abstract String getDescription();
-    
-        public String getDonorName() { return donor.getFullName(); }
+
+    public String getDonorName() { return donor.getFullName(); }
+
+    public void restore(int donationId, Date date) {
+        this.donationId = donationId;
+        this.date = date;
+        counter = Math.max(counter, donationId + 1);
+    }
 
     public int getDonationId() { return donationId; }
     public Donor getDonor() { return donor; }

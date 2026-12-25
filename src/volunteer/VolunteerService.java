@@ -69,6 +69,17 @@ public class VolunteerService {
         return t;
     }
 
+    /** Put back tasks and assignments loaded from the database (DataStore). */
+    public void restoreTask(VolunteerTask t) {
+        tasks.add(t);
+        taskCounter = Math.max(taskCounter, t.getTaskId() + 1);
+    }
+
+    public void restoreAssignment(VolunteerAssignment a) {
+        assignments.add(a);
+        assignmentCounter = Math.max(assignmentCounter, a.getAssignmentId() + 1);
+    }
+
     public List<VolunteerTask> getTasks() { return new ArrayList<>(tasks); }
     public List<VolunteerAssignment> getAssignments() { return new ArrayList<>(assignments); }
     public List<Volunteer> getVolunteers() { return volunteers.toList(); }

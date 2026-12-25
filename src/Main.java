@@ -1,9 +1,11 @@
 import beneficiary.BeneficiaryService;
 import beneficiary.Need;
 import communication.CommunicationService;
+import core.DataStore;
 import core.DatabaseManager;
 import event.Event;
 import event.EventService;
+import external.LiveConfig;
 import lookup.DonationCategory;
 import lookup.EventType;
 import lookup.NeedCategory;
@@ -28,11 +30,11 @@ import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
 
-/** Entry point: builds the services, loads demo data and opens the Swing UI. */
+/** Entry point: builds the services, loads the saved data (or demo data the first time) and opens the Swing UI. */
 public class Main {
 
     public static void main(String[] args) {
-        DatabaseManager.getInstance();                                   // SINGLETON
+        DatabaseManager.getInstance().open();                            // SINGLETON - connects to zakat.db
         VolunteerService volunteerService = new VolunteerService();
         BeneficiaryService beneficiaryService = new BeneficiaryService();
         UserService userService = new UserService(volunteerService, beneficiaryService);
@@ -47,9 +49,23 @@ public class Main {
         donationService.attach(audit);
         eventService.attach(notifier);
         eventService.attach(audit);
-        seed(userService, donationService, volunteerService, eventService, beneficiaryService, lookupService);
 
+        DataStore store = new DataStore(userService, donationService, volunteerService, eventService, beneficiaryService, lookupService);
+        try {
+            if (!store.load()) {                                          // empty database = first run
+                seed(userService, donationService, volunteerService, eventService, beneficiaryService, lookupService);
+                store.save();
+            }
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(null, "The saved data could not be loaded:\n" + ex.getMessage()
+                    + "\n\nMove or delete zakat.db to start again with the demo data.", "Zakat Misr", JOptionPane.ERROR_MESSAGE);
+            System.exit(1);
+        }
+
+        LiveConfig.load();   // after the data, so demo data never sends anything real
+        Runtime.getRuntime().addShutdownHook(new Thread(store::save));    // and once more when the program closes
         SwingUtilities.invokeLater(() -> {
+            new Timer(2000, e -> store.save()).start();                   // saves changes every 2 seconds
             Ui.installLookAndFeel();
             new AppFrame(userService, donationService, volunteerService, eventService, beneficiaryService, lookupService,
                     commService)
@@ -125,4 +141,4 @@ public class Main {
         volunteers.createTask("Pack food baskets", Arrays.<Skill>asList(),
                 new Date(System.currentTimeMillis() + 7 * day), 10);
     }
-}
+}

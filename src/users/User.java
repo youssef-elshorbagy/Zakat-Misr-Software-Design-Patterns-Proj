@@ -60,6 +60,12 @@ public abstract class User {
         }
     }
 
+    public String getPasswordHash() { return passwordHash; }
+    public void restore(String passwordHash, boolean active) {
+        this.passwordHash = passwordHash;
+        this.active = active;
+    }
+
     public String getRole() { return getClass().getSimpleName(); }
     public int getUserId() { return userId; }
     public String getFullName() { return fullName; }

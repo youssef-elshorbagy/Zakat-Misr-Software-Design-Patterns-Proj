@@ -27,3 +27,10 @@ dist/
 ### Mac OS ###
 .DS_Store
 /build/
+
+### Database file (created when the program runs) ###
+zakat.db
+zakat.db-journal
+
+### Passwords for real email and SMS - never commit ###
+live.properties

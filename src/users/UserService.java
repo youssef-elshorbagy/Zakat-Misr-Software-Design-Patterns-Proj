@@ -7,7 +7,7 @@ import volunteer.VolunteerService;
 import java.util.ArrayList;
 import java.util.List;
 
-/** CRUD + authentication for all users (in-memory table + DatabaseManager singleton). */
+/** CRUD + authentication for all users (kept in memory, saved to the database by DataStore). */
 public class UserService {
 
     private final DatabaseManager db = DatabaseManager.getInstance();
@@ -65,6 +65,15 @@ public class UserService {
         db.executeUpdate("INSERT INTO users (id, role, name, email) VALUES (" + id + ", '" + r.role + "', '"
                 + u.getFullName() + "', '" + u.getEmail() + "')");
         return u;
+    }
+
+
+    public void restore(User u, boolean deleted) {
+        idCounter = Math.max(idCounter, u.getUserId() + 1);
+        if (deleted) return;
+        users.add(u);
+        if (u instanceof Volunteer) volunteerService.registerVolunteer((Volunteer) u);
+        if (u instanceof Beneficiary) beneficiaryService.registerBeneficiary((Beneficiary) u);
     }
 
     /** Used for seeding demo data (accounts that already exist). */

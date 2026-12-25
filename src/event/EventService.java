@@ -112,6 +112,17 @@ public class EventService implements Subject {
         notifyObservers(new SystemEvent(SystemEvent.REGISTRATION_CANCELLED, reg));
     }
 
+    /** Put back events and tickets loaded from the database (DataStore), without notifying the observers. */
+    public void restoreEvent(Event e) {
+        events.add(e);
+        eventCounter = Math.max(eventCounter, e.getEventId() + 1);
+    }
+
+    public void restoreRegistration(EventRegistration r) {
+        registrations.add(r);
+        registrationCounter = Math.max(registrationCounter, r.getRegistrationId() + 1);
+    }
+
     public Event findEvent(int eventId) {
         for (Event e : events) if (e.getEventId() == eventId) return e;
         throw new IllegalArgumentException("Event #" + eventId + " not found");
