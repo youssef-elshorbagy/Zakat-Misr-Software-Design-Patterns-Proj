@@ -176,6 +176,12 @@ public class SelfTest {
         check("default SMS gateway = TwilioSmsAdapter", new SMSStrategy().sendNotification(d, "hello"));
         check("FacebookAdapter adapts Graph API", new FacebookAdapter(new FacebookGraphApi()).post("Ramadan campaign")
                 && new SocialMediaStrategy().sendNotification(d, "hello"));
+        List<String> posts = new ArrayList<>();
+        FacebookGraphApi recorder = new FacebookGraphApi() {
+            @Override public String publishToPage(String pageId, String json) { posts.add(json); return "{\"error\":{}}"; }
+        };
+        check("Facebook post is JSON text, and an error answer is a failure",
+                !new FacebookAdapter(recorder).post("Say \"hi\"\nnow") && posts.equals(Arrays.asList("{\"message\":\"Say \\\"hi\\\"\\nnow\"}")));
 
         System.out.println("\n== Volunteers (ITERATOR) ==");
         Volunteer sara = (Volunteer) users.createAccount(reg("Volunteer", "s@x.com"));
